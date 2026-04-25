@@ -1,0 +1,140 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  --rr-void: #050814;
+  --rr-storm: #0d1b2d;
+  --rr-mist: #d8e5f2;
+  --rr-gold: #e7c76b;
+  --rr-rune: #6fe4cf;
+  --rr-ember: #f28f3b;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #081119;
+  color: var(--rr-mist);
+  font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
+}
+
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  border-radius: 9999px;
+  pointer-events: none;
+  filter: blur(6px);
+}
+
+body::before {
+  top: -12rem;
+  left: -10rem;
+  width: 24rem;
+  height: 24rem;
+  background: rgba(111, 228, 207, 0.05);
+}
+
+body::after {
+  right: -8rem;
+  bottom: -10rem;
+  width: 22rem;
+  height: 22rem;
+  background: rgba(42, 88, 58, 0.16);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: 'Palatino Linotype', 'Book Antiqua', ui-serif, serif;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+@layer components {
+  .rr-panel {
+    @apply rounded-[28px] border shadow-aura backdrop-blur-sm;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(13, 23, 35, 0.92);
+  }
+
+  .rr-panel-strong {
+    @apply rounded-[32px] border shadow-aura backdrop-blur-sm;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: #0a1621;
+  }
+
+  .rr-chip {
+    @apply inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs uppercase tracking-[0.28em] text-mist/80;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: #101c28;
+  }
+
+  .rr-button-primary {
+    @apply inline-flex items-center justify-center rounded-full border border-gold bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-[0.22em] text-slate-950 transition hover:-translate-y-0.5 hover:bg-[#f0d37e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold;
+  }
+
+  .rr-button-secondary {
+    @apply inline-flex items-center justify-center rounded-full border px-5 py-3 text-sm font-semibold uppercase tracking-[0.2em] text-mist transition hover:-translate-y-0.5 hover:border-rune/45 hover:text-white;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: #0f1a26;
+  }
+
+  .rr-button-secondary:hover {
+    background-color: #142230;
+  }
+
+  .rr-toggle {
+    @apply flex min-h-[88px] flex-col items-start justify-between rounded-[22px] border px-4 py-4 text-left transition hover:border-rune/45;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: #0a131d;
+  }
+
+  .rr-toggle:hover {
+    background-color: #101b27;
+  }
+
+  .rr-toggle-active {
+    @apply border-rune/70 text-white;
+    background-color: #10211d;
+    box-shadow: 0 0 0 1px rgba(111, 228, 207, 0.12);
+  }
+
+  .rr-metric {
+    @apply flex items-center justify-between rounded-[22px] border px-4 py-3;
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: #09111a;
+  }
+
+  .rr-upgrade-card {
+    @apply rounded-[24px] border p-5 text-left transition hover:-translate-y-0.5 hover:border-rune/55;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: #0b1722;
+  }
+
+  .rr-upgrade-card:hover {
+    background-color: #10202d;
+  }
+}

@@ -1,0 +1,316 @@
+import { useEffect, useState } from 'react'
+import {
+  getSelectedPlayerSkin,
+  preloadGameAssets,
+  setSelectedPlayerSkin,
+} from '../game/core/assets'
+import {
+  UPGRADE_LABELS,
+  getGameUiSnapshot,
+  submitUpgradeSelection,
+  subscribeToGameUi,
+  type GameUiSnapshot,
+} from '../game'
+import type { PlayerSkin } from '../game/types/game'
+import { PlaceholderGameCanvas } from './PlaceholderGameCanvas'
+
+type GameScreenProps = {
+  onExit: () => void
+}
+
+const systemCards = [
+  { label: 'Combat', value: 'Nearest-target auto-fire is active' },
+  { label: 'Runes', value: 'Drops drift in once you move close' },
+  { label: 'Draft', value: 'Each clear pauses for one upgrade' },
+]
+
+function formatUpgradeMetric(label: string, value: string) {
+  return (
+    <div className="rr-metric">
+      <span className="text-sm text-mist/72">{label}</span>
+      <span className="font-semibold text-white">{value}</span>
+    </div>
+  )
+}
+
+function getPhaseLabel(phase: GameUiSnapshot['phase']) {
+  if (phase === 'upgrading') {
+    return 'Upgrade Draft'
+  }
+
+  if (phase === 'paused') {
+    return 'Paused'
+  }
+
+  if (phase === 'gameOver') {
+    return 'Run Lost'
+  }
+
+  return 'Run Active'
+}
+
+function requestRestart() {
+  window.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'r',
+      code: 'KeyR',
+    }),
+  )
+}
+
+export function GameScreen({ onExit }: GameScreenProps) {
+  const [gameUi, setGameUi] = useState<GameUiSnapshot>(() => getGameUiSnapshot())
+  const [selectedSkin, setSelectedSkinState] = useState<PlayerSkin>(() =>
+    getSelectedPlayerSkin(),
+  )
+
+  useEffect(() => {
+    preloadGameAssets()
+    return subscribeToGameUi(setGameUi)
+  }, [])
+
+  return (
+    <main className="mx-auto flex min-h-screen max-w-[1360px] flex-col px-6 py-6 md:px-8 lg:px-10 xl:px-12">
+      <header className="rr-panel-strong mb-5 p-5 md:p-6">
+        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="rr-chip">Rune Rush</div>
+              <div className="rr-chip">{getPhaseLabel(gameUi.phase)}</div>
+            </div>
+            <div>
+              <h1 className="text-3xl text-white md:text-4xl xl:text-[2.8rem]">
+                Forest Arena Run
+              </h1>
+              <p className="mt-2 max-w-3xl text-sm leading-6 text-mist/72 md:text-base">
+                Move, kite, collect, and draft. Escape pauses. R restarts. Clear
+                waves to keep the build rolling.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <button type="button" onClick={requestRestart} className="rr-button-secondary">
+              Restart Run
+            </button>
+            <button type="button" onClick={onExit} className="rr-button-primary">
+              Return to Camp
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <section className="mb-5 grid gap-3 md:grid-cols-3">
+        {systemCards.map((card) => (
+          <article key={card.label} className="rr-panel px-5 py-4">
+            <p className="text-xs uppercase tracking-[0.32em] text-mist/60">
+              {card.label}
+            </p>
+            <p className="mt-2 text-base font-semibold leading-6 text-white">
+              {card.value}
+            </p>
+          </article>
+        ))}
+      </section>
+
+      <section className="grid flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="rr-panel-strong p-4 md:p-5">
+          <div className="flex flex-col gap-4 border-b border-white/10 pb-4 lg:flex-row lg:items-end lg:justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-[0.34em] text-rune/78">
+                Live Arena
+              </p>
+              <h2 className="mt-2 text-2xl text-white">Canvas Combat Field</h2>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-mist/72">
+                Keep the run moving with WASD or arrows. Use the shell controls
+                if you want to restart or step back to camp.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <div className="rr-chip">WASD</div>
+              <div className="rr-chip">Arrow keys</div>
+              <div className="rr-chip">Esc pause</div>
+            </div>
+          </div>
+
+          <div className="mt-4 relative">
+            <div className="rounded-[30px] border border-white/10 bg-[#08121b] p-2 md:p-3">
+              <PlaceholderGameCanvas />
+            </div>
+
+            {gameUi.phase === 'upgrading' &&
+              gameUi.upgradeChoices.length > 0 && (
+                <div className="absolute inset-0 z-10 flex items-center justify-center rounded-[30px] bg-[#071019]/84 p-4 md:p-6">
+                  <div className="w-full max-w-3xl space-y-5 rounded-[30px] border border-white/12 bg-[#0a1621]/96 p-5 shadow-aura md:p-6">
+                    <div className="space-y-2 text-center">
+                      <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
+                        Wave Clear
+                      </p>
+                      <h3 className="text-3xl text-white md:text-[2.15rem]">
+                        Choose 1 upgrade for Wave {gameUi.pendingWaveNumber}
+                      </h3>
+                      <p className="text-sm text-mist/70">
+                        Gameplay is paused until you lock in one choice.
+                      </p>
+                    </div>
+
+                    <div className="grid gap-3 md:grid-cols-3">
+                      {gameUi.upgradeChoices.map((choice) => (
+                        <button
+                          key={choice.id}
+                          type="button"
+                          onClick={() => submitUpgradeSelection(choice.id)}
+                          className="rr-upgrade-card"
+                        >
+                          <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                            {UPGRADE_LABELS[choice.id]}
+                          </p>
+                          <h4 className="mt-3 text-xl text-white">
+                            {choice.title}
+                          </h4>
+                          <p className="mt-3 text-sm leading-6 text-mist/74">
+                            {choice.description}
+                          </p>
+                          <p className="mt-5 text-xs uppercase tracking-[0.24em] text-white/52">
+                            Choose this boon
+                          </p>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+          </div>
+
+          {gameUi.phase === 'gameOver' && (
+            <div className="mt-4 flex flex-col gap-4 rounded-[26px] border border-ember/20 bg-[#12110f] px-5 py-4 md:flex-row md:items-center md:justify-between">
+              <div>
+                <p className="text-xs uppercase tracking-[0.32em] text-ember/92">
+                  Run Over
+                </p>
+                <p className="mt-2 text-sm leading-6 text-mist/76">
+                  Restart the run or return to camp when you are done.
+                </p>
+              </div>
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <button type="button" onClick={requestRestart} className="rr-button-secondary">
+                  Restart Run
+                </button>
+                <button type="button" onClick={onExit} className="rr-button-primary">
+                  Return to Camp
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <aside className="space-y-4">
+          <article className="rr-panel px-5 py-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
+                  Skin
+                </p>
+                <p className="mt-2 text-sm leading-6 text-mist/72">
+                  Active only for this session.
+                </p>
+              </div>
+              <div className="rr-chip">Current look</div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {(['adventurer', 'mage'] as const).map((skin) => {
+                const isActive = selectedSkin === skin
+
+                return (
+                  <button
+                    key={skin}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPlayerSkin(skin)
+                      setSelectedSkinState(skin)
+                    }}
+                    className={`rr-toggle ${isActive ? 'rr-toggle-active' : ''}`}
+                  >
+                    <span className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                      {skin === 'mage' ? 'Mage' : 'Adventurer'}
+                    </span>
+                    <span className="text-sm leading-6 text-mist/76">
+                      {skin === 'mage' ? 'Ranged scholar look' : 'Frontier runner look'}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </article>
+
+          <article className="rr-panel px-5 py-5">
+            <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
+              Run Build
+            </p>
+            <div className="mt-4 space-y-3">
+              {formatUpgradeMetric(
+                'Move Speed',
+                `${Math.round(gameUi.statSummary.moveSpeed)}`,
+              )}
+              {formatUpgradeMetric(
+                'Fire Rate',
+                `${(1 / Math.max(gameUi.statSummary.fireCooldown, 0.01)).toFixed(2)}/s`,
+              )}
+              {formatUpgradeMetric(
+                'Projectile Damage',
+                `${Math.round(gameUi.statSummary.projectileDamage)}`,
+              )}
+              {formatUpgradeMetric(
+                'Max Health',
+                `${Math.round(gameUi.statSummary.maxHealth)}`,
+              )}
+              {formatUpgradeMetric(
+                'Rune Magnet',
+                `${Math.round(gameUi.statSummary.runeMagnetRadius)}`,
+              )}
+            </div>
+          </article>
+
+          <article className="rr-panel px-5 py-5">
+            <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
+              Upgrade Levels
+            </p>
+            <div className="mt-4 space-y-3">
+              {Object.entries(gameUi.upgradeLevels).map(([id, level]) => (
+                <div key={id} className="rr-metric">
+                  <span className="text-sm leading-6 text-mist/72">
+                    {UPGRADE_LABELS[id as keyof typeof UPGRADE_LABELS]}
+                  </span>
+                  <span className="rounded-full border border-rune/20 bg-rune/10 px-3 py-1 text-sm font-semibold text-white">
+                    +{level}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="rr-panel px-5 py-5">
+            <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
+              Controls
+            </p>
+            <div className="mt-4 space-y-3 text-sm leading-6 text-mist/72">
+              <div className="rr-metric">
+                <span>Move</span>
+                <span className="font-semibold text-white">WASD / Arrows</span>
+              </div>
+              <div className="rr-metric">
+                <span>Pause</span>
+                <span className="font-semibold text-white">Escape</span>
+              </div>
+              <div className="rr-metric">
+                <span>Restart</span>
+                <span className="font-semibold text-white">R</span>
+              </div>
+            </div>
+          </article>
+        </aside>
+      </section>
+    </main>
+  )
+}

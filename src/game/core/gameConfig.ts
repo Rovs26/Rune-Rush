@@ -1,0 +1,132 @@
+import type { ArenaBounds, Vector2, Viewport } from '../types/game'
+
+export const GAME_TITLE = 'Rune Rush'
+export const MAX_FRAME_DELTA = 1 / 20
+
+export const ARENA_CONFIG = {
+  gridSize: 48,
+  edgePadding: 28,
+  floorTop: '#0b1527',
+  floorBottom: '#06101c',
+  gridLine: 'rgba(148, 163, 184, 0.055)',
+  arenaGlow: 'rgba(111, 228, 207, 0.12)',
+  arenaRing: 'rgba(111, 228, 207, 0.46)',
+  text: '#eef5ff',
+  panel: 'rgba(4, 8, 18, 0.84)',
+  panelBorder: 'rgba(216, 229, 242, 0.18)',
+  pauseOverlay: 'rgba(5, 8, 20, 0.58)',
+} as const
+
+export const PLAYER_CONFIG = {
+  radius: 18,
+  speed: 260,
+  maxHealth: 100,
+  damageCooldown: 0.55,
+  autoFireCooldown: 0.42,
+  projectileDamage: 16,
+  baseRuneMagnetRadius: 120,
+} as const
+
+export const ENEMY_CONFIG = {
+  radius: 13,
+  baseSpeed: 74,
+  speedPerWave: 4,
+  baseHealth: 30,
+  healthPerTier: 8,
+  healthTierEvery: 3,
+  touchDamage: 10,
+  separationDistance: 34,
+  separationForce: 1.2,
+  spawnInset: 18,
+  spawnJitter: 18,
+  baseScoreValue: 20,
+  scorePerWave: 4,
+} as const
+
+export const PROJECTILE_CONFIG = {
+  radius: 5,
+  speed: 450,
+  lifetime: 1.25,
+  spawnOffset: 24,
+} as const
+
+export const RUNE_PICKUP_CONFIG = {
+  radius: 8,
+  dropChance: 0.58,
+  scoreBonus: 12,
+  collectionRadius: 14,
+  magnetSpeed: 180,
+} as const
+
+export const UPGRADE_CONFIG = {
+  choicesPerWave: 3,
+  moveSpeedIncrease: 24,
+  fireCooldownReduction: 0.05,
+  minFireCooldown: 0.14,
+  projectileDamageIncrease: 5,
+  maxHealthIncrease: 20,
+  healAmount: 32,
+  runeMagnetRadiusIncrease: 34,
+} as const
+
+export const WAVE_CONFIG = {
+  baseEnemyCount: 4,
+  enemiesPerWave: 2,
+  baseDuration: 10,
+  durationPerWave: 1.4,
+  maxDuration: 18,
+} as const
+
+export const RUNE_NODES = [
+  { x: 0.22, y: 0.22, radius: 8, phase: 0.1 },
+  { x: 0.72, y: 0.18, radius: 10, phase: 1.1 },
+  { x: 0.83, y: 0.48, radius: 7, phase: 2.4 },
+  { x: 0.3, y: 0.7, radius: 9, phase: 3.2 },
+  { x: 0.62, y: 0.76, radius: 8, phase: 4.4 },
+] as const
+
+export function getArenaBounds(viewport: Viewport): ArenaBounds {
+  const left = ARENA_CONFIG.edgePadding
+  const top = ARENA_CONFIG.edgePadding
+  const right = viewport.width - ARENA_CONFIG.edgePadding
+  const bottom = viewport.height - ARENA_CONFIG.edgePadding
+
+  return {
+    left,
+    right,
+    top,
+    bottom,
+    width: right - left,
+    height: bottom - top,
+  }
+}
+
+export function getPlayerSpawnPosition(viewport: Viewport): Vector2 {
+  const bounds = getArenaBounds(viewport)
+
+  return {
+    x: bounds.left + bounds.width / 2,
+    y: bounds.top + bounds.height / 2,
+  }
+}
+
+export function getWaveEnemyCount(waveNumber: number) {
+  return WAVE_CONFIG.baseEnemyCount + (waveNumber - 1) * WAVE_CONFIG.enemiesPerWave
+}
+
+export function getWaveDuration(waveNumber: number) {
+  return Math.min(
+    WAVE_CONFIG.baseDuration + (waveNumber - 1) * WAVE_CONFIG.durationPerWave,
+    WAVE_CONFIG.maxDuration,
+  )
+}
+
+export function getEnemyMaxHealth(waveNumber: number) {
+  const healthTier = Math.floor((waveNumber - 1) / ENEMY_CONFIG.healthTierEvery)
+
+  return ENEMY_CONFIG.baseHealth + healthTier * ENEMY_CONFIG.healthPerTier
+}
+
+export function getEnemyScoreValue(waveNumber: number) {
+  return ENEMY_CONFIG.baseScoreValue + (waveNumber - 1) * ENEMY_CONFIG.scorePerWave
+}
