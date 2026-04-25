@@ -52,10 +52,12 @@ export type PlayerState = {
   health: number
   maxHealth: number
   damageCooldownRemaining: number
+  damageFlashUntilMs?: number
   autoFireCooldownRemaining: number
   autoFireCooldown: number
   projectileDamage: number
   runeMagnetRadius: number
+  runePulseUntilMs?: number
 }
 
 export type EnemyState = {
@@ -68,6 +70,7 @@ export type EnemyState = {
   health: number
   maxHealth: number
   scoreValue: number
+  hitFlashUntilMs?: number
 }
 
 export type ProjectileState = {

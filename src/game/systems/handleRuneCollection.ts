@@ -1,4 +1,4 @@
-import { RUNE_PICKUP_CONFIG } from '../core/gameConfig'
+import { FEEDBACK_CONFIG, RUNE_PICKUP_CONFIG } from '../core/gameConfig'
 import type { PlayerState, RunePickupState } from '../types/game'
 
 function isCollected(player: PlayerState, runePickup: RunePickupState) {
@@ -14,6 +14,7 @@ export function handleRuneCollection(
   player: PlayerState,
   runePickups: RunePickupState[],
 ) {
+  const now = performance.now()
   const survivingRunePickups: RunePickupState[] = []
   let runesCollected = 0
   let scoreGained = 0
@@ -26,6 +27,7 @@ export function handleRuneCollection(
 
     runesCollected += 1
     scoreGained += runePickup.scoreValue
+    player.runePulseUntilMs = now + FEEDBACK_CONFIG.runeCollectionPulseMs
   })
 
   return {

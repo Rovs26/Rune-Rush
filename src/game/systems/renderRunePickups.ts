@@ -5,14 +5,17 @@ export function renderRunePickups(
   context: CanvasRenderingContext2D,
   runePickups: RunePickupState[],
 ) {
+  const now = performance.now() / 1000
+
   runePickups.forEach((runePickup) => {
-    const glowRadius = runePickup.radius * 2.5
-    const ringRadius = runePickup.radius * 1.45
-    const glyphRadius = runePickup.radius * 0.9
+    const pulse = (Math.sin(now * 5 + runePickup.id * 0.8) + 1) / 2
+    const glowRadius = runePickup.radius * (2.25 + pulse * 0.45)
+    const ringRadius = runePickup.radius * (1.28 + pulse * 0.22)
+    const glyphRadius = runePickup.radius * (0.82 + pulse * 0.14)
 
     context.save()
     context.fillStyle = RUNE_PICKUP_VISUALS.glow
-    context.shadowBlur = 18
+    context.shadowBlur = 14 + pulse * 8
     context.shadowColor = RUNE_PICKUP_VISUALS.glow
     context.beginPath()
     context.arc(

@@ -1,4 +1,4 @@
-import { PLAYER_CONFIG } from '../core/gameConfig'
+import { FEEDBACK_CONFIG, PLAYER_CONFIG } from '../core/gameConfig'
 import type { EnemyState, PlayerState } from '../types/game'
 
 function isTouching(player: PlayerState, enemy: EnemyState) {
@@ -14,6 +14,8 @@ export function handleEnemyCollisions(
   enemies: EnemyState[],
   deltaTime: number,
 ) {
+  const now = performance.now()
+
   player.damageCooldownRemaining = Math.max(
     0,
     player.damageCooldownRemaining - deltaTime,
@@ -32,4 +34,5 @@ export function handleEnemyCollisions(
 
   player.health = Math.max(0, player.health - damage)
   player.damageCooldownRemaining = PLAYER_CONFIG.damageCooldown
+  player.damageFlashUntilMs = now + FEEDBACK_CONFIG.playerDamageFlashMs
 }

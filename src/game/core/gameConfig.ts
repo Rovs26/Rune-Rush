@@ -58,6 +58,12 @@ export const RUNE_PICKUP_CONFIG = {
   magnetSpeed: 180,
 } as const
 
+export const FEEDBACK_CONFIG = {
+  playerDamageFlashMs: 150,
+  enemyHitFlashMs: 120,
+  runeCollectionPulseMs: 220,
+} as const
+
 export const UPGRADE_CONFIG = {
   choicesPerWave: 3,
   moveSpeedIncrease: 24,

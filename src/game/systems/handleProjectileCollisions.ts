@@ -1,3 +1,4 @@
+import { FEEDBACK_CONFIG } from '../core/gameConfig'
 import type { EnemyState, ProjectileState } from '../types/game'
 
 function isProjectileTouchingEnemy(
@@ -15,6 +16,7 @@ export function handleProjectileCollisions(
   projectiles: ProjectileState[],
   enemies: EnemyState[],
 ) {
+  const now = performance.now()
   const survivingProjectiles: ProjectileState[] = []
 
   projectiles.forEach((projectile) => {
@@ -28,6 +30,7 @@ export function handleProjectileCollisions(
     }
 
     targetEnemy.health -= projectile.damage
+    targetEnemy.hitFlashUntilMs = now + FEEDBACK_CONFIG.enemyHitFlashMs
   })
 
   const survivingEnemies = enemies.filter((enemy) => enemy.health > 0)
