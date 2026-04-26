@@ -1,5 +1,5 @@
 import { getStageBackdropId } from './gameConfig'
-import type { PlayerSkin } from '../types/game'
+import type { PlayerSkin, WeaponId } from '../types/game'
 
 export type GameAssetKey =
   | 'player_adventurer'
@@ -14,6 +14,11 @@ export type GameAssetKey =
   | 'boss_elder_treant'
   | 'boss_moonfang_alpha'
   | 'boss_crystal_wyrm'
+  | 'weapon_rune_bolt'
+  | 'weapon_arcane_wand'
+  | 'weapon_twin_daggers'
+  | 'weapon_spirit_bow'
+  | 'weapon_fire_orb'
   | 'background_forest_arena'
   | 'background_stage_1_arcane_forest'
   | 'background_stage_2_ruined_grove'
@@ -34,6 +39,11 @@ const ASSET_PATHS: Record<GameAssetKey, string> = {
   boss_elder_treant: '/assets/bosses/elder-treant.png',
   boss_moonfang_alpha: '/assets/bosses/moonfang-alpha.png',
   boss_crystal_wyrm: '/assets/bosses/crystal-wyrm.png',
+  weapon_rune_bolt: '/assets/weapons/rune-bolt.png',
+  weapon_arcane_wand: '/assets/weapons/arcane-wand.png',
+  weapon_twin_daggers: '/assets/weapons/twin-daggers.png',
+  weapon_spirit_bow: '/assets/weapons/spirit-bow.png',
+  weapon_fire_orb: '/assets/weapons/fire-orb.png',
   background_forest_arena: '/assets/backgrounds/forest-arena.png',
   background_stage_1_arcane_forest:
     '/assets/backgrounds/stage-1-arcane-forest.png',
@@ -88,6 +98,10 @@ export function getGameImage(key: GameAssetKey) {
   return image
 }
 
+export function getGameAssetPath(key: GameAssetKey) {
+  return ASSET_PATHS[key]
+}
+
 export function getSelectedPlayerSkin() {
   return selectedPlayerSkin
 }
@@ -114,6 +128,30 @@ export function getPlayerImageKey(playerSkin: PlayerSkin): GameAssetKey {
 
 export function getSelectedPlayerImageKey(): GameAssetKey {
   return getPlayerImageKey(selectedPlayerSkin)
+}
+
+export function getWeaponImageKey(weaponId: WeaponId): GameAssetKey {
+  if (weaponId === 'arcane_wand') {
+    return 'weapon_arcane_wand'
+  }
+
+  if (weaponId === 'twin_daggers') {
+    return 'weapon_twin_daggers'
+  }
+
+  if (weaponId === 'spirit_bow') {
+    return 'weapon_spirit_bow'
+  }
+
+  if (weaponId === 'fire_orb') {
+    return 'weapon_fire_orb'
+  }
+
+  return 'weapon_rune_bolt'
+}
+
+export function getWeaponIconPath(weaponId: WeaponId) {
+  return getGameAssetPath(getWeaponImageKey(weaponId))
 }
 
 export function getStageBackgroundImage(stageNumber: number) {

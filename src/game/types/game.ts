@@ -18,6 +18,12 @@ export type WeaponId =
   | 'spirit_bow'
   | 'fire_orb'
 export type WeaponPattern = 'single' | 'focused' | 'dual' | 'bow' | 'orb'
+export type WeaponTraitTag =
+  | 'Default'
+  | 'Heavy'
+  | 'Fast'
+  | 'Piercing'
+  | 'Explosive'
 export type SpecialPowerId =
   | 'rune_burst'
   | 'arcane_nova'
@@ -51,6 +57,7 @@ export type UpgradeId =
   | 'max_health'
   | 'heal'
   | 'rune_magnet_radius'
+export type NonHealUpgradeId = Exclude<UpgradeId, 'heal'>
 
 export type UpgradeChoice = {
   id: UpgradeId
@@ -58,10 +65,40 @@ export type UpgradeChoice = {
   description: string
 }
 
+export type MarketOffer =
+  | {
+      id: string
+      kind: 'weapon'
+      cost: number
+      weaponId: WeaponId
+      title: string
+      description: string
+    }
+  | {
+      id: string
+      kind: 'heal'
+      cost: number
+      healAmount: number
+      title: string
+      description: string
+    }
+  | {
+      id: string
+      kind: 'upgrade'
+      cost: number
+      upgradeId: NonHealUpgradeId
+      title: string
+      description: string
+    }
+
+export type MarketReason = 'milestone' | 'boss' | null
+
 export type WeaponDefinition = {
   id: WeaponId
   name: string
   description: string
+  traitTags: WeaponTraitTag[]
+  marketCost: number
   damageMultiplier: number
   splashDamageMultiplier?: number
   fireCooldownMultiplier: number
@@ -83,7 +120,15 @@ export type UpgradeState = {
   levels: UpgradeLevels
 }
 
-export type GamePhase = 'playing' | 'paused' | 'upgrading' | 'gameOver'
+export type MarketState = {
+  currentOffers: MarketOffer[]
+  pendingWaveNumber: number | null
+  reason: MarketReason
+  rerollCount: number
+  offerRollIndex: number
+}
+
+export type GamePhase = 'playing' | 'paused' | 'upgrading' | 'market' | 'gameOver'
 
 export type ArenaBounds = {
   left: number
@@ -199,6 +244,8 @@ export type GameState = {
   phase: GamePhase
   score: number
   stage: number
+  nonBossClearsSinceMarket: number
+  currentRunes: number
   player: PlayerState
   enemies: EnemyState[]
   projectiles: ProjectileState[]
@@ -206,6 +253,7 @@ export type GameState = {
   totalRunesCollected: number
   wave: WaveState
   upgradeState: UpgradeState
+  marketState: MarketState
   nextEnemyId: number
   nextProjectileId: number
   nextRunePickupId: number

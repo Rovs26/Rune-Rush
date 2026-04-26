@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import {
   getSelectedPlayerSkin,
+  getWeaponIconPath,
   preloadGameAssets,
   setSelectedPlayerSkin,
 } from '../game/core/assets'
 import { getAudioMuted, setAudioMuted } from '../game/core/audio'
 import {
-  DEFAULT_WEAPON_ID,
   PLAYER_CLASS_CONFIG,
   SPECIAL_POWER_CONFIG,
   STAGE_MAP_CONFIG,
@@ -19,7 +19,12 @@ import {
   subscribeToGameUi,
   type GameUiSnapshot,
 } from '../game'
-import type { PlayerSkin, WeaponId } from '../game/types/game'
+import {
+  submitMarketContinue,
+  submitMarketPurchase,
+  submitMarketReroll,
+} from '../game/core/gameUiBridge'
+import type { PlayerSkin, WeaponId, WeaponTraitTag } from '../game/types/game'
 import { PlaceholderGameCanvas } from './PlaceholderGameCanvas'
 
 type GameScreenProps = {
@@ -37,16 +42,89 @@ type StageMapNode = {
 const systemCards = [
   { label: 'Combat', value: 'Nearest-target auto-fire is active' },
   { label: 'Runes', value: 'Drops drift in once you move close' },
-  { label: 'Draft', value: 'Each clear pauses for one upgrade' },
+  { label: 'Draft', value: 'Clears pause for upgrades and milestone markets' },
 ]
 
-const debugWeaponOptions: WeaponId[] = [
-  'rune_bolt',
-  'arcane_wand',
-  'twin_daggers',
-  'spirit_bow',
-  'fire_orb',
-]
+function getWeaponTagClasses(tag: WeaponTraitTag) {
+  if (tag === 'Heavy') {
+    return 'border-ember/24 bg-ember/10 text-ember'
+  }
+
+  if (tag === 'Fast') {
+    return 'border-rune/20 bg-rune/10 text-rune'
+  }
+
+  if (tag === 'Piercing') {
+    return 'border-sky-300/20 bg-sky-300/10 text-sky-100'
+  }
+
+  if (tag === 'Explosive') {
+    return 'border-orange-300/24 bg-orange-300/10 text-orange-100'
+  }
+
+  return 'border-white/12 bg-white/6 text-mist/88'
+}
+
+function WeaponTraitTags({ weaponId }: { weaponId: WeaponId }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {WEAPON_CONFIG[weaponId].traitTags.map((tag) => (
+        <span
+          key={tag}
+          className={`rounded-full border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] ${getWeaponTagClasses(tag)}`}
+        >
+          {tag}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function WeaponIconBadge({
+  weaponId,
+  size = 'md',
+}: {
+  weaponId: WeaponId
+  size?: 'sm' | 'md'
+}) {
+  const [hasError, setHasError] = useState(false)
+
+  useEffect(() => {
+    setHasError(false)
+  }, [weaponId])
+
+  const weapon = WEAPON_CONFIG[weaponId]
+  const iconPath = getWeaponIconPath(weaponId)
+  const sizeClasses =
+    size === 'sm'
+      ? 'h-12 w-12 rounded-2xl'
+      : 'h-16 w-16 rounded-[22px]'
+  const initials = weapon.name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+
+  if (hasError) {
+    return (
+      <div
+        className={`${sizeClasses} flex shrink-0 items-center justify-center border border-white/12 bg-[#101a24] text-sm font-semibold uppercase tracking-[0.2em] text-rune`}
+        aria-label={`${weapon.name} fallback icon`}
+      >
+        {initials}
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={iconPath}
+      alt={`${weapon.name} icon`}
+      onError={() => setHasError(true)}
+      className={`${sizeClasses} shrink-0 border border-white/12 bg-[#101a24] object-cover p-2`}
+    />
+  )
+}
 
 function formatUpgradeMetric(label: string, value: string) {
   return (
@@ -60,6 +138,10 @@ function formatUpgradeMetric(label: string, value: string) {
 function getPhaseLabel(phase: GameUiSnapshot['phase']) {
   if (phase === 'upgrading') {
     return 'Upgrade Draft'
+  }
+
+  if (phase === 'market') {
+    return 'Market Open'
   }
 
   if (phase === 'paused') {
@@ -207,37 +289,14 @@ export function GameScreen({ onExit }: GameScreenProps) {
   const [selectedSkin, setSelectedSkinState] = useState<PlayerSkin>(() =>
     getSelectedPlayerSkin(),
   )
-  const [selectedWeapon, setSelectedWeapon] = useState<WeaponId>(
-    DEFAULT_WEAPON_ID,
-  )
   const [isAudioMuted, setIsAudioMuted] = useState(() => getAudioMuted())
   const selectedClassSummary = getClassTraitSummary(selectedSkin)
+  const activeWeaponConfig = WEAPON_CONFIG[gameUi.currentWeaponId]
   const stageMapNodes = buildStageMap(gameUi.currentWave)
 
   useEffect(() => {
     preloadGameAssets()
-    const unsubscribe = subscribeToGameUi(setGameUi)
-    const handleWeaponChanged = (event: Event) => {
-      const weaponEvent = event as CustomEvent<{ weaponId?: WeaponId }>
-      const weaponId = weaponEvent.detail?.weaponId
-
-      if (weaponId) {
-        setSelectedWeapon(weaponId)
-      }
-    }
-
-    window.addEventListener(
-      'rr:weapon-changed',
-      handleWeaponChanged as EventListener,
-    )
-
-    return () => {
-      window.removeEventListener(
-        'rr:weapon-changed',
-        handleWeaponChanged as EventListener,
-      )
-      unsubscribe()
-    }
+    return subscribeToGameUi(setGameUi)
   }, [])
 
   return (
@@ -414,6 +473,181 @@ export function GameScreen({ onExit }: GameScreenProps) {
                   </div>
                 </div>
               )}
+
+            {gameUi.phase === 'market' && gameUi.marketOffers.length > 0 && (
+              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-[30px] bg-[#071019]/84 p-4 md:p-6">
+                <div className="w-full max-w-4xl space-y-5 rounded-[30px] border border-white/12 bg-[#0a1621]/96 p-5 shadow-aura md:p-6">
+                  <div className="space-y-2 text-center">
+                    <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
+                      {gameUi.marketReason === 'boss' ? 'Boss Market' : 'Travel Market'}
+                    </p>
+                    <h3 className="text-3xl text-white md:text-[2.15rem]">
+                      Resupply before Stage {gameUi.marketPendingWaveNumber}
+                    </h3>
+                    <p className="text-sm text-mist/70">
+                      Gameplay is paused. Spend runes here on weapons, healing, or direct stat upgrades before the next stage.
+                    </p>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-2">
+                    <div className="rounded-[24px] border border-white/10 bg-[#0b151f] p-4">
+                      <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                        Current runes
+                      </p>
+                      <div className="mt-3 rr-metric">
+                        <span className="text-sm text-mist/72">Spendable now</span>
+                        <span className="font-semibold text-white">
+                          {gameUi.currentRunes}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="rounded-[24px] border border-white/10 bg-[#0b151f] p-4">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                            Market reroll
+                          </p>
+                          <p className="mt-2 text-sm leading-6 text-mist/72">
+                            Refresh the three weapon offers. Cost rises each time in this visit.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={submitMarketReroll}
+                          disabled={gameUi.currentRunes < gameUi.marketRerollCost}
+                          className={`rounded-full px-4 py-3 text-sm font-semibold transition ${
+                            gameUi.currentRunes >= gameUi.marketRerollCost
+                              ? 'bg-rune text-[#08131c] hover:bg-[#8af0dc]'
+                              : 'cursor-not-allowed border border-white/10 bg-white/6 text-mist/50'
+                          }`}
+                        >
+                          {gameUi.currentRunes >= gameUi.marketRerollCost
+                            ? `Reroll • ${gameUi.marketRerollCost}`
+                            : `Need ${gameUi.marketRerollCost}`}
+                        </button>
+                      </div>
+                      <div className="mt-4 rr-metric">
+                        <span className="text-sm text-mist/72">Next reroll cost</span>
+                        <span className="font-semibold text-white">
+                          {gameUi.marketRerollCost} runes
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-[24px] border border-white/10 bg-[#0b151f] p-4">
+                    <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                      Current weapon
+                    </p>
+                    <div className="mt-3 flex items-start gap-4">
+                      <WeaponIconBadge weaponId={gameUi.currentWeaponId} size="sm" />
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <div>
+                          <h4 className="text-lg text-white">
+                            {activeWeaponConfig.name}
+                          </h4>
+                          <p className="mt-2 text-sm leading-6 text-mist/72">
+                            {activeWeaponConfig.description}
+                          </p>
+                        </div>
+                        <WeaponTraitTags weaponId={gameUi.currentWeaponId} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid gap-3 md:grid-cols-3">
+                    {gameUi.marketOffers.map((offer, index) => {
+                      const canAfford = gameUi.currentRunes >= offer.cost
+                      const isWeaponOffer = offer.kind === 'weapon'
+                      const cardTitle = offer.title
+                      const buyLabel =
+                        offer.kind === 'heal'
+                          ? 'Buy Heal'
+                          : offer.kind === 'upgrade'
+                            ? 'Buy Upgrade'
+                            : 'Buy Weapon'
+
+                      return (
+                        <article
+                          key={offer.id}
+                          className="rounded-[24px] border border-white/10 bg-[#0c1822] p-4"
+                        >
+                          <div className="flex items-start gap-3">
+                            {isWeaponOffer ? (
+                              <WeaponIconBadge weaponId={offer.weaponId} size="sm" />
+                            ) : (
+                              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/12 bg-[#101a24] text-xs font-semibold uppercase tracking-[0.2em] text-rune">
+                                {offer.kind === 'heal' ? 'HP' : 'UP'}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                                {offer.kind === 'weapon'
+                                  ? `Weapon 0${index + 1}`
+                                  : offer.kind === 'heal'
+                                    ? 'Recovery'
+                                    : `Upgrade 0${index + 1}`}
+                              </p>
+                              <h4 className="mt-2 text-xl text-white">{cardTitle}</h4>
+                              <p className="mt-2 text-sm leading-6 text-mist/74">
+                                {offer.description}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-4">
+                            {isWeaponOffer ? (
+                              <WeaponTraitTags weaponId={offer.weaponId} />
+                            ) : (
+                              <div className="flex flex-wrap gap-2">
+                                <span className="rounded-full border border-white/12 bg-white/6 px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-mist/88">
+                                  {offer.kind === 'heal' ? 'Recovery' : 'Stat'}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="mt-4 rr-metric">
+                            <span className="text-sm text-mist/72">Cost</span>
+                            <span className="font-semibold text-white">
+                              {offer.cost} runes
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => submitMarketPurchase(offer.id)}
+                            disabled={!canAfford}
+                            className={`mt-5 w-full rounded-full px-4 py-3 text-sm font-semibold transition ${
+                              canAfford
+                                ? 'bg-rune text-[#08131c] hover:bg-[#8af0dc]'
+                                : 'cursor-not-allowed border border-white/10 bg-white/6 text-mist/50'
+                            }`}
+                          >
+                            {canAfford ? buyLabel : 'Not enough runes'}
+                          </button>
+                        </article>
+                      )
+                    })}
+                  </div>
+
+                  <div className="flex flex-col gap-3 border-t border-white/10 pt-4 md:flex-row md:items-center md:justify-between">
+                    <p className="text-sm leading-6 text-mist/70">
+                      Continue when you are ready to enter Stage{' '}
+                      {gameUi.marketPendingWaveNumber}.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={submitMarketContinue}
+                      className="rr-button-primary"
+                    >
+                      Continue to Stage {gameUi.marketPendingWaveNumber}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
 
           {gameUi.phase === 'gameOver' && (
@@ -503,55 +737,44 @@ export function GameScreen({ onExit }: GameScreenProps) {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
-                  Weapon Debug
+                  Current Weapon
                 </p>
                 <p className="mt-2 text-sm leading-6 text-mist/72">
-                  Rune Bolt, Arcane Wand, Twin Daggers, Spirit Bow, and Fire Orb are live here for testing.
+                  Weapon changes now come from market purchases only.
                 </p>
               </div>
-              <div className="rr-chip">Debug only</div>
+              <div className="rr-chip">Market swap</div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3">
-              {debugWeaponOptions.map((weaponId) => {
-                const weapon = WEAPON_CONFIG[weaponId]
-                const isActive = selectedWeapon === weaponId
-
-                return (
-                  <button
-                    key={weaponId}
-                    type="button"
-                    onClick={() => {
-                      setSelectedWeapon(weaponId)
-                      window.dispatchEvent(
-                        new CustomEvent('rr:set-weapon', {
-                          detail: { weaponId },
-                        }),
-                      )
-                    }}
-                    className={`rr-toggle ${isActive ? 'rr-toggle-active' : ''}`}
-                  >
-                    <span className="text-xs uppercase tracking-[0.28em] text-rune/78">
-                      {weapon.name}
-                    </span>
-                    <span className="text-sm leading-6 text-mist/76">
-                      {weapon.description}
-                    </span>
-                  </button>
-                )
-              })}
+            <div className="mt-4 rounded-[24px] border border-white/10 bg-[#0b151f] p-4">
+              <div className="flex items-start gap-4">
+                <WeaponIconBadge weaponId={gameUi.currentWeaponId} />
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                      Equipped now
+                    </p>
+                    <h3 className="mt-2 text-xl text-white">
+                      {activeWeaponConfig.name}
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-mist/72">
+                      {activeWeaponConfig.description}
+                    </p>
+                  </div>
+                  <WeaponTraitTags weaponId={gameUi.currentWeaponId} />
+                </div>
+              </div>
             </div>
 
             <div className="mt-4 space-y-3">
               <div className="rr-metric">
-                <span className="text-sm text-mist/72">Equipped</span>
-                <span className="font-semibold text-white">
-                  {WEAPON_CONFIG[selectedWeapon].name}
+                <span className="text-sm leading-6 text-mist/72">
+                  Market stops are the only way to switch weapons mid-run.
                 </span>
               </div>
               <div className="rr-metric">
                 <span className="text-sm leading-6 text-mist/72">
-                  Restart resets the run to Rune Bolt in this phase.
+                  Restart still resets the run to Rune Bolt.
                 </span>
               </div>
             </div>

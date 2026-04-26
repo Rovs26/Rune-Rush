@@ -2,9 +2,12 @@ import { UPGRADE_LABELS, createUpgradeLevels } from '../entities/upgrade'
 import type {
   BestRunRecord,
   GamePhase,
+  MarketOffer,
+  MarketReason,
   UpgradeChoice,
   UpgradeId,
   UpgradeLevels,
+  WeaponId,
 } from '../types/game'
 
 const BEST_RUN_STORAGE_KEY = 'rune-rush.best-run'
@@ -64,8 +67,14 @@ export type GameUiSnapshot = {
   currentWave: number
   pendingWaveNumber: number | null
   upgradeChoices: UpgradeChoice[]
+  marketOffers: MarketOffer[]
+  marketPendingWaveNumber: number | null
+  marketReason: MarketReason
+  marketRerollCost: number
   upgradeLevels: UpgradeLevels
   bestRun: BestRunRecord | null
+  currentRunes: number
+  currentWeaponId: WeaponId
   statSummary: {
     moveSpeed: number
     fireCooldown: number
@@ -83,8 +92,14 @@ let currentSnapshot: GameUiSnapshot = {
   currentWave: 1,
   pendingWaveNumber: null,
   upgradeChoices: [],
+  marketOffers: [],
+  marketPendingWaveNumber: null,
+  marketReason: null,
+  marketRerollCost: 0,
   upgradeLevels: createUpgradeLevels(),
   bestRun: currentBestRun,
+  currentRunes: 0,
+  currentWeaponId: 'rune_bolt',
   statSummary: {
     moveSpeed: 0,
     fireCooldown: 0,
@@ -95,6 +110,9 @@ let currentSnapshot: GameUiSnapshot = {
 }
 
 let pendingUpgradeSelection: UpgradeId | null = null
+let pendingMarketContinue = false
+let pendingMarketPurchase: string | null = null
+let pendingMarketReroll = false
 
 export function subscribeToGameUi(
   listener: (snapshot: GameUiSnapshot) => void,
@@ -148,14 +166,56 @@ export function submitUpgradeSelection(upgradeId: UpgradeId) {
   pendingUpgradeSelection = upgradeId
 }
 
+export function submitMarketContinue() {
+  pendingMarketContinue = true
+}
+
+export function submitMarketPurchase(offerId: string) {
+  pendingMarketPurchase = offerId
+}
+
+export function submitMarketReroll() {
+  pendingMarketReroll = true
+}
+
 export function consumeUpgradeSelection() {
   const selection = pendingUpgradeSelection
   pendingUpgradeSelection = null
   return selection
 }
 
+export function consumeMarketContinue() {
+  const shouldContinue = pendingMarketContinue
+  pendingMarketContinue = false
+  return shouldContinue
+}
+
+export function consumeMarketPurchase() {
+  const offerId = pendingMarketPurchase
+  pendingMarketPurchase = null
+  return offerId
+}
+
+export function consumeMarketReroll() {
+  const shouldReroll = pendingMarketReroll
+  pendingMarketReroll = false
+  return shouldReroll
+}
+
 export function clearPendingUpgradeSelection() {
   pendingUpgradeSelection = null
+}
+
+export function clearPendingMarketContinue() {
+  pendingMarketContinue = false
+}
+
+export function clearPendingMarketPurchase() {
+  pendingMarketPurchase = null
+}
+
+export function clearPendingMarketReroll() {
+  pendingMarketReroll = false
 }
 
 export { UPGRADE_LABELS }

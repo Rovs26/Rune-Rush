@@ -126,18 +126,25 @@ function drawInfoStrip(
   state: GameState,
 ) {
   const activeBoss = getActiveBoss(state)
+  const primaryStatus =
+    state.phase === 'market'
+      ? `Market open • Continue to Stage ${state.marketState.pendingWaveNumber ?? state.wave.number + 1}`
+      : activeBoss
+        ? `${activeBoss.name} active`
+        : `Timer ${state.wave.timeRemaining.toFixed(1)}s`
   const remainingLabel = state.wave.isBossStage
     ? `Enemies Remaining ${state.enemies.length}`
     : `Enemies Remaining ${state.enemies.length}/${state.wave.enemyCount}`
   const topEntries = [
     `Class ${PLAYER_CLASS_CONFIG[state.player.playerClass].label}`,
-    `Weapon ${WEAPON_CONFIG[state.player.currentWeaponId].name}`,
+    `Weapon ${WEAPON_CONFIG[state.player.currentWeaponId].name} (${WEAPON_CONFIG[state.player.currentWeaponId].traitTags[0]})`,
     remainingLabel,
-    activeBoss
-      ? `${activeBoss.name} active`
-      : `Timer ${state.wave.timeRemaining.toFixed(1)}s`,
+    primaryStatus,
   ]
-  const bottomEntries = [getDashStatus(state), getSpecialStatus(state)]
+  const bottomEntries =
+    state.phase === 'market'
+      ? [`Runes ${state.currentRunes}`, 'Market paused']
+      : [getDashStatus(state), getSpecialStatus(state)]
   const bossStatus = getBossAttackStatus(state)
 
   context.save()
@@ -260,7 +267,7 @@ export function renderHud(
     statWidth,
     cardHeight,
     'Runes',
-    `${state.totalRunesCollected}`,
+    `${state.currentRunes}`,
   )
   drawInfoStrip(context, left, top + cardHeight + stripGap, totalWidth, state)
 

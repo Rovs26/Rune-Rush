@@ -12,10 +12,11 @@ import {
 } from '../game/core/gameUiBridge'
 import {
   getSelectedPlayerSkin,
+  getWeaponIconPath,
   preloadGameAssets,
   setSelectedPlayerSkin,
 } from '../game/core/assets'
-import type { PlayerSkin } from '../game/types/game'
+import type { PlayerSkin, WeaponId, WeaponTraitTag } from '../game/types/game'
 
 const howToPlayItems = [
   { label: 'Move', value: 'WASD or arrows' },
@@ -26,6 +27,76 @@ const howToPlayItems = [
 
 type LandingScreenProps = {
   onStart: () => void
+}
+
+function getWeaponTagClasses(tag: WeaponTraitTag) {
+  if (tag === 'Heavy') {
+    return 'border-ember/24 bg-ember/10 text-ember'
+  }
+
+  if (tag === 'Fast') {
+    return 'border-rune/20 bg-rune/10 text-rune'
+  }
+
+  if (tag === 'Piercing') {
+    return 'border-sky-300/20 bg-sky-300/10 text-sky-100'
+  }
+
+  if (tag === 'Explosive') {
+    return 'border-orange-300/24 bg-orange-300/10 text-orange-100'
+  }
+
+  return 'border-white/12 bg-white/6 text-mist/88'
+}
+
+function WeaponIconBadge({ weaponId }: { weaponId: WeaponId }) {
+  const [hasError, setHasError] = useState(false)
+
+  useEffect(() => {
+    setHasError(false)
+  }, [weaponId])
+
+  const weapon = WEAPON_CONFIG[weaponId]
+  const initials = weapon.name
+    .split(' ')
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+
+  if (hasError) {
+    return (
+      <div
+        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-[20px] border border-white/12 bg-[#101a24] text-sm font-semibold uppercase tracking-[0.2em] text-rune"
+        aria-label={`${weapon.name} fallback icon`}
+      >
+        {initials}
+      </div>
+    )
+  }
+
+  return (
+    <img
+      src={getWeaponIconPath(weaponId)}
+      alt={`${weapon.name} icon`}
+      onError={() => setHasError(true)}
+      className="h-14 w-14 shrink-0 rounded-[20px] border border-white/12 bg-[#101a24] object-cover p-2"
+    />
+  )
+}
+
+function WeaponTraitTags({ weaponId }: { weaponId: WeaponId }) {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {WEAPON_CONFIG[weaponId].traitTags.map((tag) => (
+        <span
+          key={tag}
+          className={`rounded-full border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] ${getWeaponTagClasses(tag)}`}
+        >
+          {tag}
+        </span>
+      ))}
+    </div>
+  )
 }
 
 function getClassSummary(playerClass: PlayerSkin) {
@@ -81,6 +152,7 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
   }, [])
 
   const selectedClassConfig = PLAYER_CLASS_CONFIG[selectedClass]
+  const defaultWeapon = WEAPON_CONFIG[DEFAULT_WEAPON_ID]
 
   return (
     <main className="relative isolate overflow-hidden">
@@ -209,8 +281,28 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
 
             <p className="mt-4 text-sm leading-6 text-mist/72">
               Weapon scaffolding is live, but each fresh run still opens with{' '}
-              {WEAPON_CONFIG[DEFAULT_WEAPON_ID].name}.
+              {defaultWeapon.name}.
             </p>
+
+            <div className="mt-5 rounded-[24px] border border-white/10 bg-[#0c151f] p-4">
+              <div className="flex items-start gap-4">
+                <WeaponIconBadge weaponId={DEFAULT_WEAPON_ID} />
+                <div className="min-w-0 flex-1 space-y-3">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                      Starting weapon
+                    </p>
+                    <h3 className="mt-2 text-lg text-white">
+                      {defaultWeapon.name}
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-mist/72">
+                      {defaultWeapon.description}
+                    </p>
+                  </div>
+                  <WeaponTraitTags weaponId={DEFAULT_WEAPON_ID} />
+                </div>
+              </div>
+            </div>
 
             <button
               type="button"

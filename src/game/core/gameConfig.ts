@@ -1,6 +1,9 @@
+import { UPGRADE_POOL } from '../entities/upgrade'
 import type {
   ArenaBounds,
   BossKind,
+  MarketOffer,
+  NonHealUpgradeId,
   NormalEnemyKind,
   PlayerClass,
   SpecialPowerId,
@@ -44,11 +47,38 @@ export const PLAYER_CONFIG = {
 
 export const DEFAULT_WEAPON_ID = 'rune_bolt' as const satisfies WeaponId
 
+export const MARKET_CONFIG = {
+  nonBossStagesBetweenMarkets: 3,
+  visibleOffers: 3,
+  initialRerollCost: 4,
+  rerollCostIncrease: 3,
+  maxRerollCost: 18,
+  healCost: 8,
+  statUpgradeCost: 12,
+} as const
+
+const MARKET_WEAPON_ROTATION: WeaponId[] = [
+  'arcane_wand',
+  'twin_daggers',
+  'spirit_bow',
+  'fire_orb',
+]
+
+const MARKET_UPGRADE_ROTATION: NonHealUpgradeId[] = [
+  'move_speed',
+  'fire_rate',
+  'projectile_damage',
+  'max_health',
+  'rune_magnet_radius',
+]
+
 export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
   rune_bolt: {
     id: 'rune_bolt',
     name: 'Rune Bolt',
     description: 'Baseline rune shot. This is the current live combat behavior.',
+    traitTags: ['Default'],
+    marketCost: 0,
     damageMultiplier: 1,
     fireCooldownMultiplier: 1,
     projectileSpeedMultiplier: 1,
@@ -61,6 +91,8 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     id: 'arcane_wand',
     name: 'Arcane Wand',
     description: 'Heavier wand bolts hit harder, fire slower, and carry a brighter arcane core.',
+    traitTags: ['Heavy'],
+    marketCost: 16,
     damageMultiplier: 1.6,
     fireCooldownMultiplier: 1.35,
     projectileSpeedMultiplier: 0.9,
@@ -73,6 +105,8 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     id: 'twin_daggers',
     name: 'Twin Daggers',
     description: 'Two fast short-range blades fan out around the target lane.',
+    traitTags: ['Fast'],
+    marketCost: 14,
     damageMultiplier: 0.68,
     fireCooldownMultiplier: 0.55,
     projectileSpeedMultiplier: 1.45,
@@ -86,6 +120,8 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     id: 'spirit_bow',
     name: 'Spirit Bow',
     description: 'A narrow high-speed arrow line that travels farther and can pierce through targets.',
+    traitTags: ['Piercing'],
+    marketCost: 18,
     damageMultiplier: 1.05,
     fireCooldownMultiplier: 1.15,
     projectileSpeedMultiplier: 1.75,
@@ -99,6 +135,8 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     id: 'fire_orb',
     name: 'Fire Orb',
     description: 'A slow heavy orb that bursts on impact and scorches nearby enemies.',
+    traitTags: ['Explosive', 'Heavy'],
+    marketCost: 22,
     damageMultiplier: 1.35,
     splashDamageMultiplier: 0.75,
     fireCooldownMultiplier: 1.55,
@@ -109,6 +147,94 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     pattern: 'orb',
     explosionRadius: 75,
   },
+}
+
+function getMarketUpgradeOffer(upgradeId: NonHealUpgradeId, id: string): MarketOffer {
+  const upgrade = UPGRADE_POOL.find((choice) => choice.id === upgradeId)
+
+  return {
+    id,
+    kind: 'upgrade',
+    cost: MARKET_CONFIG.statUpgradeCost,
+    upgradeId,
+    title: upgrade?.title ?? 'Upgrade',
+    description: upgrade?.description ?? 'Improve a core combat stat immediately.',
+  }
+}
+
+export function getMarketOffers(params: {
+  nextStageNumber: number
+  currentWeaponId: WeaponId
+  currentHealth: number
+  maxHealth: number
+  rollIndex?: number
+}) {
+  const {
+    nextStageNumber,
+    currentWeaponId,
+    currentHealth,
+    maxHealth,
+    rollIndex = 0,
+  } = params
+  const availableWeaponIds = MARKET_WEAPON_ROTATION.filter(
+    (weaponId) => weaponId !== currentWeaponId,
+  )
+  const weaponOffset =
+    (Math.max(0, nextStageNumber - 1) + Math.max(0, rollIndex)) %
+    availableWeaponIds.length
+  const upgradeOffset =
+    (Math.max(0, nextStageNumber - 1) + Math.max(0, rollIndex) * 2) %
+    MARKET_UPGRADE_ROTATION.length
+  const primaryWeaponId =
+    availableWeaponIds[weaponOffset % availableWeaponIds.length]
+  const primaryWeapon = WEAPON_CONFIG[primaryWeaponId]
+  const primaryUpgradeId =
+    MARKET_UPGRADE_ROTATION[upgradeOffset % MARKET_UPGRADE_ROTATION.length]
+
+  const offers: MarketOffer[] = [
+    {
+      id: `market_weapon_${primaryWeaponId}_${nextStageNumber}_${rollIndex}`,
+      kind: 'weapon',
+      cost: primaryWeapon.marketCost,
+      weaponId: primaryWeaponId,
+      title: primaryWeapon.name,
+      description: primaryWeapon.description,
+    },
+    getMarketUpgradeOffer(
+      primaryUpgradeId,
+      `market_upgrade_${primaryUpgradeId}_${nextStageNumber}_${rollIndex}`,
+    ),
+  ]
+
+  if (currentHealth < maxHealth) {
+    offers.push({
+      id: `market_heal_${nextStageNumber}_${rollIndex}`,
+      kind: 'heal',
+      cost: MARKET_CONFIG.healCost,
+      healAmount: UPGRADE_CONFIG.healAmount,
+      title: 'Second Wind',
+      description: `Restore ${UPGRADE_CONFIG.healAmount} health immediately without exceeding max health.`,
+    })
+  } else {
+    const secondaryUpgradeId =
+      MARKET_UPGRADE_ROTATION[(upgradeOffset + 2) % MARKET_UPGRADE_ROTATION.length]
+    offers.push(
+      getMarketUpgradeOffer(
+        secondaryUpgradeId,
+        `market_upgrade_${secondaryUpgradeId}_${nextStageNumber}_${rollIndex}_alt`,
+      ),
+    )
+  }
+
+  return offers.slice(0, MARKET_CONFIG.visibleOffers)
+}
+
+export function getMarketRerollCost(rerollCount: number) {
+  return Math.min(
+    MARKET_CONFIG.maxRerollCost,
+    MARKET_CONFIG.initialRerollCost +
+      Math.max(0, rerollCount) * MARKET_CONFIG.rerollCostIncrease,
+  )
 }
 
 export const PLAYER_CLASS_CONFIG: Record<
