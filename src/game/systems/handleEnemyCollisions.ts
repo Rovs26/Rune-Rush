@@ -22,13 +22,13 @@ export function handleEnemyCollisions(
   )
 
   if (player.dashDurationRemaining > 0) {
-    return
+    return 0
   }
 
   const touchingEnemies = enemies.filter((enemy) => isTouching(player, enemy))
 
   if (touchingEnemies.length === 0 || player.damageCooldownRemaining > 0) {
-    return
+    return 0
   }
 
   const damage = Math.min(
@@ -39,4 +39,6 @@ export function handleEnemyCollisions(
   player.health = Math.max(0, player.health - damage)
   player.damageCooldownRemaining = PLAYER_CONFIG.damageCooldown
   player.damageFlashUntilMs = now + FEEDBACK_CONFIG.playerDamageFlashMs
+
+  return damage
 }

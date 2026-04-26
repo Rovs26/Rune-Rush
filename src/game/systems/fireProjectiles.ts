@@ -57,6 +57,7 @@ export function fireProjectiles(
     return {
       projectiles: [] as ProjectileState[],
       nextProjectileId,
+      didFire: false,
     }
   }
 
@@ -66,6 +67,7 @@ export function fireProjectiles(
     return {
       projectiles: [] as ProjectileState[],
       nextProjectileId,
+      didFire: false,
     }
   }
 
@@ -96,6 +98,7 @@ export function fireProjectiles(
       ),
     ] as ProjectileState[],
     nextProjectileId: nextProjectileId + 1,
+    didFire: true,
   }
 }
 

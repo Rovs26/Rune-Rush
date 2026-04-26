@@ -18,6 +18,7 @@ export function handleProjectileCollisions(
 ) {
   const now = performance.now()
   const survivingProjectiles: ProjectileState[] = []
+  let hitCount = 0
 
   projectiles.forEach((projectile) => {
     const targetEnemy = enemies.find((enemy) =>
@@ -31,6 +32,7 @@ export function handleProjectileCollisions(
 
     targetEnemy.health -= projectile.damage
     targetEnemy.hitFlashUntilMs = now + FEEDBACK_CONFIG.enemyHitFlashMs
+    hitCount += 1
   })
 
   const survivingEnemies = enemies.filter((enemy) => enemy.health > 0)
@@ -45,5 +47,6 @@ export function handleProjectileCollisions(
     enemies: survivingEnemies,
     defeatedEnemies,
     scoreGained,
+    hitCount,
   }
 }

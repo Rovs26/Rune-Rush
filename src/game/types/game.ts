@@ -13,6 +13,12 @@ export type PlayerSkin = 'adventurer' | 'mage'
 export type PlayerClass = PlayerSkin
 export type SpecialPowerId = 'rune_burst' | 'arcane_nova'
 
+export type BestRunRecord = {
+  score: number
+  wave: number
+  playerClass: PlayerClass
+}
+
 export type UpgradeId =
   | 'move_speed'
   | 'fire_rate'

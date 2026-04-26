@@ -4,6 +4,7 @@ import {
   preloadGameAssets,
   setSelectedPlayerSkin,
 } from '../game/core/assets'
+import { getAudioMuted, setAudioMuted } from '../game/core/audio'
 import { PLAYER_CLASS_CONFIG, SPECIAL_POWER_CONFIG } from '../game/core/gameConfig'
 import {
   UPGRADE_LABELS,
@@ -90,6 +91,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
   const [selectedSkin, setSelectedSkinState] = useState<PlayerSkin>(() =>
     getSelectedPlayerSkin(),
   )
+  const [isAudioMuted, setIsAudioMuted] = useState(() => getAudioMuted())
   const selectedClassSummary = getClassTraitSummary(selectedSkin)
 
   useEffect(() => {
@@ -118,6 +120,17 @@ export function GameScreen({ onExit }: GameScreenProps) {
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => {
+                const nextMuted = !isAudioMuted
+                setAudioMuted(nextMuted)
+                setIsAudioMuted(nextMuted)
+              }}
+              className="rr-button-secondary"
+            >
+              {isAudioMuted ? 'Muted' : 'Sound On'}
+            </button>
             <button type="button" onClick={requestRestart} className="rr-button-secondary">
               Restart Run
             </button>
@@ -318,6 +331,27 @@ export function GameScreen({ onExit }: GameScreenProps) {
                 `${Math.round(gameUi.statSummary.runeMagnetRadius)}`,
               )}
             </div>
+          </article>
+
+          <article className="rr-panel px-5 py-5">
+            <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
+              Best Run
+            </p>
+
+            {gameUi.bestRun ? (
+              <div className="mt-4 space-y-3">
+                {formatUpgradeMetric('Score', `${gameUi.bestRun.score}`)}
+                {formatUpgradeMetric('Wave', `${gameUi.bestRun.wave}`)}
+                {formatUpgradeMetric(
+                  'Class',
+                  PLAYER_CLASS_CONFIG[gameUi.bestRun.playerClass].label,
+                )}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm leading-6 text-mist/72">
+                No local best run yet. Finish a run to lock one in.
+              </p>
+            )}
           </article>
 
           <article className="rr-panel px-5 py-5">

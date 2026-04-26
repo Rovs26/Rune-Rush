@@ -1,4 +1,5 @@
 import { getSelectedPlayerSkin } from './assets'
+import { playSound } from './audio'
 import { createPlayer } from '../entities/player'
 import { createUpgradeLevels } from '../entities/upgrade'
 import { applyUpgrade } from '../systems/applyUpgrade'
@@ -23,7 +24,9 @@ import type { GameState, Viewport } from '../types/game'
 import {
   clearPendingUpgradeSelection,
   consumeUpgradeSelection,
+  getBestRun,
   publishGameUiSnapshot,
+  saveBestRunIfNeeded,
 } from './gameUiBridge'
 import {
   FEEDBACK_CONFIG,
@@ -152,6 +155,10 @@ export class GameRuntime {
       this.state.projectiles.push(...firedProjectiles.projectiles)
       this.state.nextProjectileId = firedProjectiles.nextProjectileId
 
+      if (firedProjectiles.didFire) {
+        playSound('shoot')
+      }
+
       this.state.projectiles = updateProjectiles(
         this.state.projectiles,
         deltaTime,
@@ -165,6 +172,10 @@ export class GameRuntime {
       this.state.projectiles = projectileCollisionState.projectiles
       this.state.enemies = projectileCollisionState.enemies
       this.state.score += projectileCollisionState.scoreGained
+
+      if (projectileCollisionState.hitCount > 0) {
+        playSound('hit')
+      }
 
       const runeDropState = dropRunes(
         projectileCollisionState.defeatedEnemies,
@@ -188,7 +199,19 @@ export class GameRuntime {
       this.state.totalRunesCollected += runeCollectionState.runesCollected
       this.state.score += runeCollectionState.scoreGained
 
-      handleEnemyCollisions(this.state.player, this.state.enemies, deltaTime)
+      if (runeCollectionState.runesCollected > 0) {
+        playSound('rune')
+      }
+
+      const damageTaken = handleEnemyCollisions(
+        this.state.player,
+        this.state.enemies,
+        deltaTime,
+      )
+
+      if (damageTaken > 0) {
+        playSound('playerHit')
+      }
 
       if (this.state.player.health <= 0) {
         this.state.player.health = 0
@@ -197,6 +220,12 @@ export class GameRuntime {
         this.state.player.dashDurationRemaining = 0
         this.state.player.specialEffectUntilMs = undefined
         this.state.projectiles = []
+        saveBestRunIfNeeded({
+          score: this.state.score,
+          wave: this.state.wave.number,
+          playerClass: this.state.player.playerClass,
+        })
+        playSound('gameOver')
         this.state.phase = 'gameOver'
       } else {
         const waveOutcome = updateWave(this.state, deltaTime)
@@ -279,6 +308,7 @@ export class GameRuntime {
 
     player.specialCooldownRemaining = player.specialCooldown
     player.specialEffectUntilMs = now + specialConfig.effectDurationMs
+    playSound('special')
 
     if (player.specialPowerId === 'rune_burst') {
       const radius = specialConfig.radius ?? 0
@@ -379,6 +409,7 @@ export class GameRuntime {
     }
 
     applyUpgrade(this.state, selectedUpgradeId)
+    playSound('upgrade')
     this.beginWave(
       this.state.upgradeState.pendingWaveNumber ?? this.state.wave.number + 1,
       arenaBounds,
@@ -396,6 +427,7 @@ export class GameRuntime {
       pendingWaveNumber: this.state.upgradeState.pendingWaveNumber,
       upgradeChoices: this.state.upgradeState.currentChoices,
       upgradeLevels: this.state.upgradeState.levels,
+      bestRun: getBestRun(),
       statSummary: {
         moveSpeed: this.state.player.speed,
         fireCooldown: this.state.player.autoFireCooldown,

@@ -1,98 +1,260 @@
-const roadmapItems = [
-  'Move and kite through the clearing',
-  'Auto-fire into incoming slimes',
-  'Pull in rune drops to build score',
-  'Draft one upgrade after each clear',
+import { useEffect, useState } from 'react'
+import { PLAYER_CLASS_CONFIG, SPECIAL_POWER_CONFIG } from '../game/core/gameConfig'
+import { getAudioMuted, setAudioMuted } from '../game/core/audio'
+import {
+  clearBestRun,
+  getBestRun,
+} from '../game/core/gameUiBridge'
+import {
+  getSelectedPlayerSkin,
+  preloadGameAssets,
+  setSelectedPlayerSkin,
+} from '../game/core/assets'
+import type { PlayerSkin } from '../game/types/game'
+
+const howToPlayItems = [
+  { label: 'Move', value: 'WASD or arrows' },
+  { label: 'Dash', value: 'Space through danger' },
+  { label: 'Special', value: 'E for class power' },
+  { label: 'Loop', value: 'Clear waves, draft 1 upgrade' },
 ]
 
 type LandingScreenProps = {
   onStart: () => void
 }
 
+function getClassSummary(playerClass: PlayerSkin) {
+  const config = PLAYER_CLASS_CONFIG[playerClass]
+  const special = SPECIAL_POWER_CONFIG[config.specialPowerId]
+
+  if (playerClass === 'mage') {
+    return [
+      `${config.maxHealth} health`,
+      '+35% projectile damage',
+      `${Math.round((config.magnetRadiusMultiplier - 1) * 100)}% wider rune pull`,
+      special.name,
+    ]
+  }
+
+  return [
+    `${config.maxHealth} health`,
+    'Balanced move and fire rhythm',
+    `${Math.round((1 - config.dashCooldownMultiplier) * 100)}% shorter dash cooldown`,
+    special.name,
+  ]
+}
+
 export function LandingScreen({ onStart }: LandingScreenProps) {
+  const [selectedClass, setSelectedClassState] = useState<PlayerSkin>(() =>
+    getSelectedPlayerSkin(),
+  )
+  const [bestRun, setBestRun] = useState(() => getBestRun())
+  const [isAudioMuted, setIsAudioMuted] = useState(() => getAudioMuted())
+
+  useEffect(() => {
+    preloadGameAssets()
+  }, [])
+
+  const selectedClassConfig = PLAYER_CLASS_CONFIG[selectedClass]
+
   return (
     <main className="relative isolate overflow-hidden">
       <div className="pointer-events-none absolute left-10 top-12 h-28 w-28 rounded-[32px] border border-rune/20 bg-rune/5" />
       <div className="pointer-events-none absolute bottom-12 right-10 h-36 w-36 rounded-full border border-ember/15 bg-ember/5" />
 
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 py-8 md:px-10 lg:px-12">
-        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.12fr)_360px]">
-          <section className="rr-panel-strong p-7 md:p-10">
-            <div className="rr-chip">
-              <span className="h-2 w-2 rounded-full bg-rune shadow-[0_0_12px_rgba(111,228,207,0.65)]" />
-              Flat arcane forest run
-            </div>
+        <section className="rr-panel-strong p-7 md:p-10">
+          <div className="flex flex-col gap-8 xl:flex-row xl:items-start xl:justify-between">
+            <div className="max-w-3xl">
+              <div className="rr-chip">
+                <span className="h-2 w-2 rounded-full bg-rune shadow-[0_0_12px_rgba(111,228,207,0.65)]" />
+                Flat arcane forest run
+              </div>
 
-            <div className="mt-8 flex flex-col gap-6 md:flex-row md:items-start">
-              <img
-                src="/rune-mark.svg"
-                alt="Rune Rush emblem"
-                className="h-18 w-18 rounded-[28px] border border-white/12 bg-[#101a25] p-4 shadow-aura"
-              />
+              <div className="mt-7 flex flex-col gap-5 md:flex-row md:items-start">
+                <img
+                  src="/rune-mark.svg"
+                  alt="Rune Rush emblem"
+                  className="h-18 w-18 rounded-[28px] border border-white/12 bg-[#101a25] p-4 shadow-aura"
+                />
 
-              <div className="space-y-4">
-                <p className="text-sm uppercase tracking-[0.42em] text-rune/82">
-                  Rune Rush
-                </p>
-                <h1 className="max-w-3xl text-4xl leading-[0.95] text-white md:text-6xl xl:text-[4.8rem]">
-                  Hold the clearing. Shape the run.
-                </h1>
-                <p className="max-w-2xl text-base leading-7 text-mist/76 md:text-lg">
-                  Move fast, survive the slime rush, gather runes, and take one
-                  upgrade after every clean wave.
-                </p>
+                <div className="space-y-4">
+                  <p className="text-sm uppercase tracking-[0.42em] text-rune/82">
+                    Rune Rush
+                  </p>
+                  <h1 className="max-w-3xl text-4xl leading-[0.95] text-white md:text-6xl xl:text-[4.8rem]">
+                    Hold the clearing.
+                    <br />
+                    Shape the run.
+                  </h1>
+                  <p className="max-w-2xl text-base leading-7 text-mist/76 md:text-lg">
+                    Survive the slime rush, gather runes, and keep drafting
+                    just enough power to stay ahead.
+                  </p>
+                </div>
               </div>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-3">
-              <div className="rr-chip">WASD or arrows</div>
-              <div className="rr-chip">Auto-fire live</div>
-              <div className="rr-chip">Upgrade drafts live</div>
-            </div>
-
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <button type="button" onClick={onStart} className="rr-button-primary">
-                Start Game
-              </button>
-              <div className="rr-button-secondary cursor-default justify-start sm:min-w-[260px]">
-                Current slice: playable arena prototype
-              </div>
-            </div>
-          </section>
-
-          <aside className="space-y-4">
-            <article className="rr-panel overflow-hidden">
-              <div className="border-b border-white/10 px-6 py-5">
-                <p className="text-sm uppercase tracking-[0.38em] text-rune/80">
-                  Current Loop
+            <div className="rr-panel w-full max-w-[340px] px-5 py-5">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
+                  Best Run
                 </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextMuted = !isAudioMuted
+                    setAudioMuted(nextMuted)
+                    setIsAudioMuted(nextMuted)
+                  }}
+                  className="rr-button-secondary px-4 py-2 text-xs"
+                >
+                  {isAudioMuted ? 'Muted' : 'Sound On'}
+                </button>
               </div>
 
-              <div className="space-y-3 px-6 py-6">
-                {roadmapItems.map((item, index) => (
-                  <div
-                    key={item}
-                    className="flex items-start gap-4 rounded-[22px] border border-white/8 bg-[#09111a] px-4 py-4"
-                  >
-                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-rune/25 bg-rune/10 text-sm font-semibold text-rune">
-                      0{index + 1}
-                    </div>
-                    <p className="pt-1 text-sm leading-6 text-white/88">{item}</p>
+              {bestRun ? (
+                <div className="mt-4 space-y-3">
+                  <div className="rr-metric">
+                    <span className="text-sm text-mist/72">Score</span>
+                    <span className="font-semibold text-white">
+                      {bestRun.score}
+                    </span>
                   </div>
-                ))}
-              </div>
-            </article>
+                  <div className="rr-metric">
+                    <span className="text-sm text-mist/72">Wave</span>
+                    <span className="font-semibold text-white">
+                      {bestRun.wave}
+                    </span>
+                  </div>
+                  <div className="rr-metric">
+                    <span className="text-sm text-mist/72">Class</span>
+                    <span className="font-semibold text-white">
+                      {PLAYER_CLASS_CONFIG[bestRun.playerClass].label}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-4 text-sm leading-6 text-mist/72">
+                  No run etched yet. Start one and survive long enough to mark
+                  the board.
+                </p>
+              )}
 
-            <article className="rr-panel px-6 py-5">
-              <p className="text-sm uppercase tracking-[0.32em] text-ember/92">
-                Shell Note
+              <button
+                type="button"
+                onClick={() => {
+                  if (!bestRun) {
+                    return
+                  }
+
+                  if (window.confirm('Clear your local best run?')) {
+                    clearBestRun()
+                    setBestRun(null)
+                  }
+                }}
+                className="rr-button-secondary mt-5 w-full"
+              >
+                Reset Best Run
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <article className="rr-panel px-6 py-6">
+            <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
+              Start Game
+            </p>
+            <h2 className="mt-3 text-3xl text-white">Enter the clearing</h2>
+            <p className="mt-3 max-w-xl text-sm leading-6 text-mist/72">
+              Start with your selected class, kite the wave, and push for a
+              better score than your last best run.
+            </p>
+
+            <div className="mt-5 flex flex-wrap gap-2">
+              <div className="rr-chip">{selectedClassConfig.label}</div>
+              <div className="rr-chip">
+                {SPECIAL_POWER_CONFIG[selectedClassConfig.specialPowerId].name}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onStart}
+              className="rr-button-primary mt-6"
+            >
+              Start Game
+            </button>
+          </article>
+
+          <article className="rr-panel px-6 py-6">
+            <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
+              How to Play
+            </p>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              {howToPlayItems.map((item) => (
+                <div key={item.label} className="rr-metric min-h-[76px] flex-col items-start justify-center gap-1">
+                  <span className="text-xs uppercase tracking-[0.24em] text-rune/78">
+                    {item.label}
+                  </span>
+                  <span className="text-sm leading-6 text-white">
+                    {item.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="rr-panel px-6 py-6 xl:col-span-2">
+            <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
+              <div>
+                <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
+                  Classes
+                </p>
+                <h2 className="mt-2 text-2xl text-white">Choose your opener</h2>
+              </div>
+              <p className="text-sm leading-6 text-mist/72">
+                Class choice persists for this session and applies on start or
+                restart.
               </p>
-              <p className="mt-3 text-sm leading-6 text-mist/74">
-                React frames the run. Canvas owns the arena, motion, and HUD.
-              </p>
-            </article>
-          </aside>
-        </div>
+            </div>
+
+            <div className="mt-5 grid gap-4 md:grid-cols-2">
+              {(['adventurer', 'mage'] as const).map((playerClass) => {
+                const classConfig = PLAYER_CLASS_CONFIG[playerClass]
+                const isActive = selectedClass === playerClass
+
+                return (
+                  <button
+                    key={playerClass}
+                    type="button"
+                    onClick={() => {
+                      setSelectedPlayerSkin(playerClass)
+                      setSelectedClassState(playerClass)
+                    }}
+                    className={`rr-toggle min-h-[210px] ${isActive ? 'rr-toggle-active' : ''}`}
+                  >
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                        {classConfig.label}
+                      </p>
+                      <h3 className="mt-3 text-2xl text-white">
+                        {SPECIAL_POWER_CONFIG[classConfig.specialPowerId].name}
+                      </h3>
+                    </div>
+
+                    <div className="mt-5 space-y-2 text-sm leading-6 text-mist/76">
+                      {getClassSummary(playerClass).map((line) => (
+                        <p key={line}>{line}</p>
+                      ))}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+          </article>
+        </section>
       </div>
     </main>
   )

@@ -145,6 +145,40 @@ export const FEEDBACK_CONFIG = {
   runeCollectionPulseMs: 220,
 } as const
 
+export const AUDIO_CONFIG = {
+  masterVolume: 0.8,
+  effects: {
+    shoot: {
+      volume: 0.12,
+      minIntervalMs: 70,
+    },
+    hit: {
+      volume: 0.14,
+      minIntervalMs: 45,
+    },
+    rune: {
+      volume: 0.18,
+      minIntervalMs: 60,
+    },
+    playerHit: {
+      volume: 0.18,
+      minIntervalMs: 140,
+    },
+    upgrade: {
+      volume: 0.2,
+      minIntervalMs: 180,
+    },
+    special: {
+      volume: 0.2,
+      minIntervalMs: 180,
+    },
+    gameOver: {
+      volume: 0.24,
+      minIntervalMs: 300,
+    },
+  },
+} as const
+
 export const UPGRADE_CONFIG = {
   choicesPerWave: 3,
   moveSpeedIncrease: 24,
