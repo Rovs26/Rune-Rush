@@ -518,6 +518,7 @@ export class GameRuntime {
       currentWeaponId: this.state.player.currentWeaponId,
       currentHealth: this.state.player.health,
       maxHealth: this.state.player.maxHealth,
+      currentRunes: this.state.currentRunes,
       rollIndex: this.state.marketState.offerRollIndex,
     })
   }

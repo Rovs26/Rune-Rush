@@ -167,6 +167,7 @@ export function getMarketOffers(params: {
   currentWeaponId: WeaponId
   currentHealth: number
   maxHealth: number
+  currentRunes: number
   rollIndex?: number
 }) {
   const {
@@ -174,6 +175,7 @@ export function getMarketOffers(params: {
     currentWeaponId,
     currentHealth,
     maxHealth,
+    currentRunes,
     rollIndex = 0,
   } = params
   const availableWeaponIds = MARKET_WEAPON_ROTATION.filter(
@@ -190,6 +192,27 @@ export function getMarketOffers(params: {
   const primaryWeapon = WEAPON_CONFIG[primaryWeaponId]
   const primaryUpgradeId =
     MARKET_UPGRADE_ROTATION[upgradeOffset % MARKET_UPGRADE_ROTATION.length]
+  const affordableUpgradeId =
+    MARKET_UPGRADE_ROTATION[(upgradeOffset + 1) % MARKET_UPGRADE_ROTATION.length]
+  const shouldGuaranteeHeal =
+    currentHealth < maxHealth &&
+    currentRunes >= MARKET_CONFIG.healCost &&
+    currentRunes < MARKET_CONFIG.statUpgradeCost
+  const guaranteedSecondaryOffer = shouldGuaranteeHeal
+    ? ({
+        id: `market_heal_${nextStageNumber}_${rollIndex}`,
+        kind: 'heal',
+        cost: MARKET_CONFIG.healCost,
+        healAmount: UPGRADE_CONFIG.healAmount,
+        title: 'Second Wind',
+        description: `Restore ${UPGRADE_CONFIG.healAmount} health immediately without exceeding max health.`,
+      } satisfies MarketOffer)
+    : getMarketUpgradeOffer(
+        currentRunes >= MARKET_CONFIG.statUpgradeCost
+          ? affordableUpgradeId
+          : primaryUpgradeId,
+        `market_upgrade_${currentRunes >= MARKET_CONFIG.statUpgradeCost ? affordableUpgradeId : primaryUpgradeId}_${nextStageNumber}_${rollIndex}`,
+      )
 
   const offers: MarketOffer[] = [
     {
@@ -200,13 +223,10 @@ export function getMarketOffers(params: {
       title: primaryWeapon.name,
       description: primaryWeapon.description,
     },
-    getMarketUpgradeOffer(
-      primaryUpgradeId,
-      `market_upgrade_${primaryUpgradeId}_${nextStageNumber}_${rollIndex}`,
-    ),
+    guaranteedSecondaryOffer,
   ]
 
-  if (currentHealth < maxHealth) {
+  if (currentHealth < maxHealth && !shouldGuaranteeHeal) {
     offers.push({
       id: `market_heal_${nextStageNumber}_${rollIndex}`,
       kind: 'heal',
