@@ -5,7 +5,13 @@ import {
   preloadGameAssets,
   setSelectedPlayerSkin,
 } from '../game/core/assets'
-import { getAudioMuted, setAudioMuted } from '../game/core/audio'
+import {
+  getMusicMuted,
+  getSfxMuted,
+  setMusicMuted,
+  setMusicTrack,
+  setSfxMuted,
+} from '../game/core/audio'
 import {
   PLAYER_CLASS_CONFIG,
   SPECIAL_POWER_CONFIG,
@@ -289,7 +295,8 @@ export function GameScreen({ onExit }: GameScreenProps) {
   const [selectedSkin, setSelectedSkinState] = useState<PlayerSkin>(() =>
     getSelectedPlayerSkin(),
   )
-  const [isAudioMuted, setIsAudioMuted] = useState(() => getAudioMuted())
+  const [isSfxMuted, setIsSfxMutedState] = useState(() => getSfxMuted())
+  const [isMusicMuted, setIsMusicMutedState] = useState(() => getMusicMuted())
   const selectedClassSummary = getClassTraitSummary(selectedSkin)
   const activeWeaponConfig = WEAPON_CONFIG[gameUi.currentWeaponId]
   const stageMapNodes = buildStageMap(gameUi.currentWave)
@@ -299,10 +306,22 @@ export function GameScreen({ onExit }: GameScreenProps) {
     return subscribeToGameUi(setGameUi)
   }, [])
 
+  useEffect(() => {
+    if (gameUi.phase === 'gameOver') {
+      setMusicTrack(null)
+      return
+    }
+
+    const nextTrack =
+      gameUi.currentWave % STAGE_MAP_CONFIG.bossInterval === 0 ? 'boss' : 'battle'
+
+    setMusicTrack(nextTrack)
+  }, [gameUi.currentWave, gameUi.phase])
+
   return (
-    <main className="mx-auto flex min-h-screen max-w-[1360px] flex-col px-6 py-6 md:px-8 lg:px-10 xl:px-12">
-      <header className="rr-panel-strong mb-5 p-5 md:p-6">
-        <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+    <main className="mx-auto flex min-h-screen max-w-[1500px] flex-col px-4 py-4 sm:px-6 md:px-8 xl:px-10 2xl:px-12">
+      <header className="rr-panel-strong mb-5 p-4 sm:p-5 md:p-6">
+        <div className="flex flex-col gap-5 2xl:flex-row 2xl:items-start 2xl:justify-between">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center gap-3">
               <div className="rr-chip">Rune Rush</div>
@@ -319,29 +338,40 @@ export function GameScreen({ onExit }: GameScreenProps) {
             </div>
           </div>
 
-          <div className="flex flex-col gap-3 sm:flex-row">
+          <div className="flex flex-wrap gap-3 2xl:justify-end">
             <button
               type="button"
               onClick={() => {
-                const nextMuted = !isAudioMuted
-                setAudioMuted(nextMuted)
-                setIsAudioMuted(nextMuted)
+                const nextMuted = !isSfxMuted
+                setSfxMuted(nextMuted)
+                setIsSfxMutedState(nextMuted)
               }}
-              className="rr-button-secondary"
+              className="rr-button-secondary w-full sm:w-auto"
             >
-              {isAudioMuted ? 'Muted' : 'Sound On'}
+              {isSfxMuted ? 'SFX Off' : 'SFX On'}
             </button>
-            <button type="button" onClick={requestRestart} className="rr-button-secondary">
+            <button
+              type="button"
+              onClick={() => {
+                const nextMuted = !isMusicMuted
+                setMusicMuted(nextMuted)
+                setIsMusicMutedState(nextMuted)
+              }}
+              className="rr-button-secondary w-full sm:w-auto"
+            >
+              {isMusicMuted ? 'Music Off' : 'Music On'}
+            </button>
+            <button type="button" onClick={requestRestart} className="rr-button-secondary w-full sm:w-auto">
               Restart Run
             </button>
-            <button type="button" onClick={onExit} className="rr-button-primary">
+            <button type="button" onClick={onExit} className="rr-button-primary w-full sm:w-auto">
               Return to Camp
             </button>
           </div>
         </div>
       </header>
 
-      <section className="mb-5 grid gap-3 md:grid-cols-3">
+      <section className="mb-5 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
         {systemCards.map((card) => (
           <article key={card.label} className="rr-panel px-5 py-4">
             <p className="text-xs uppercase tracking-[0.32em] text-mist/60">
@@ -354,8 +384,8 @@ export function GameScreen({ onExit }: GameScreenProps) {
         ))}
       </section>
 
-      <section className="grid flex-1 gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="rr-panel-strong p-4 md:p-5">
+      <section className="grid flex-1 gap-5 2xl:grid-cols-[minmax(0,1fr)_320px]">
+        <div className="rr-panel-strong min-w-0 p-4 md:p-5">
           <div className="flex flex-col gap-4 border-b border-white/10 pb-4 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-xs uppercase tracking-[0.34em] text-rune/78">
@@ -392,15 +422,15 @@ export function GameScreen({ onExit }: GameScreenProps) {
                 <div className="rr-chip">5-node route view</div>
               </div>
 
-              <div className="mt-4 grid grid-cols-5 gap-3">
+              <div className="mt-4 grid grid-cols-5 gap-2 sm:gap-3">
                 {stageMapNodes.map((node) => (
                   <div
                     key={node.stage}
-                    className="flex flex-col items-center gap-2 text-center"
+                    className="flex min-w-0 flex-col items-center gap-2 text-center"
                   >
                     <div
                       className={[
-                        'flex h-12 w-12 items-center justify-center rounded-full border-2 text-sm font-semibold transition',
+                        'flex h-10 w-10 items-center justify-center rounded-full border-2 text-xs font-semibold transition sm:h-12 sm:w-12 sm:text-sm',
                         node.isCurrent && node.isBoss
                           ? 'border-gold bg-[#1d1a10] text-white shadow-[0_0_0_3px_rgba(231,199,107,0.16)]'
                           : node.isCurrent
@@ -414,11 +444,11 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     >
                       {node.stage}
                     </div>
-                    <div className="space-y-1">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist/68">
+                    <div className="min-w-0 space-y-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-mist/68 sm:text-[11px] sm:tracking-[0.18em]">
                         {node.label}
                       </p>
-                      <p className="text-[11px] leading-4 text-mist/54">
+                      <p className="text-[10px] leading-4 text-mist/54 sm:text-[11px]">
                         {node.isBoss ? 'Boss stage' : `Stage ${node.stage}`}
                       </p>
                     </div>
@@ -433,13 +463,13 @@ export function GameScreen({ onExit }: GameScreenProps) {
 
             {gameUi.phase === 'upgrading' &&
               gameUi.upgradeChoices.length > 0 && (
-                <div className="absolute inset-0 z-10 flex items-center justify-center rounded-[30px] bg-[#071019]/84 p-4 md:p-6">
-                  <div className="w-full max-w-3xl space-y-5 rounded-[30px] border border-white/12 bg-[#0a1621]/96 p-5 shadow-aura md:p-6">
+                <div className="rr-overlay-shell">
+                  <div className="rr-overlay-panel max-w-3xl space-y-5">
                     <div className="space-y-2 text-center">
                       <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
                         Wave Clear
                       </p>
-                      <h3 className="text-3xl text-white md:text-[2.15rem]">
+                      <h3 className="text-2xl text-white sm:text-3xl md:text-[2.15rem]">
                         Choose 1 upgrade for Wave {gameUi.pendingWaveNumber}
                       </h3>
                       <p className="text-sm text-mist/70">
@@ -447,7 +477,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                       </p>
                     </div>
 
-                    <div className="grid gap-3 md:grid-cols-3">
+                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {gameUi.upgradeChoices.map((choice) => (
                         <button
                           key={choice.id}
@@ -475,13 +505,13 @@ export function GameScreen({ onExit }: GameScreenProps) {
               )}
 
             {gameUi.phase === 'market' && gameUi.marketOffers.length > 0 && (
-              <div className="absolute inset-0 z-10 flex items-center justify-center rounded-[30px] bg-[#071019]/84 p-4 md:p-6">
-                <div className="w-full max-w-4xl space-y-5 rounded-[30px] border border-white/12 bg-[#0a1621]/96 p-5 shadow-aura md:p-6">
+              <div className="rr-overlay-shell">
+                <div className="rr-overlay-panel max-w-5xl space-y-5">
                   <div className="space-y-2 text-center">
                     <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
                       {gameUi.marketReason === 'boss' ? 'Boss Market' : 'Travel Market'}
                     </p>
-                    <h3 className="text-3xl text-white md:text-[2.15rem]">
+                    <h3 className="text-2xl text-white sm:text-3xl md:text-[2.15rem]">
                       Resupply before Stage {gameUi.marketPendingWaveNumber}
                     </h3>
                     <p className="text-sm text-mist/70">
@@ -489,7 +519,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     </p>
                   </div>
 
-                  <div className="grid gap-3 md:grid-cols-2">
+                  <div className="grid gap-3 xl:grid-cols-2">
                     <div className="rounded-[24px] border border-white/10 bg-[#0b151f] p-4">
                       <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
                         Current runes
@@ -503,7 +533,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     </div>
 
                     <div className="rounded-[24px] border border-white/10 bg-[#0b151f] p-4">
-                      <div className="flex items-start justify-between gap-4">
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                         <div>
                           <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
                             Market reroll
@@ -516,7 +546,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                           type="button"
                           onClick={submitMarketReroll}
                           disabled={gameUi.currentRunes < gameUi.marketRerollCost}
-                          className={`rounded-full px-4 py-3 text-sm font-semibold transition ${
+                          className={`w-full rounded-full px-4 py-3 text-sm font-semibold transition sm:w-auto ${
                             gameUi.currentRunes >= gameUi.marketRerollCost
                               ? 'bg-rune text-[#08131c] hover:bg-[#8af0dc]'
                               : 'cursor-not-allowed border border-white/10 bg-white/6 text-mist/50'
@@ -540,7 +570,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
                       Current weapon
                     </p>
-                    <div className="mt-3 flex items-start gap-4">
+                    <div className="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start">
                       <WeaponIconBadge weaponId={gameUi.currentWeaponId} size="sm" />
                       <div className="min-w-0 flex-1 space-y-3">
                         <div>
@@ -556,7 +586,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     </div>
                   </div>
 
-                  <div className="grid gap-3 md:grid-cols-3">
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {gameUi.marketOffers.map((offer, index) => {
                       const canAfford = gameUi.currentRunes >= offer.cost
                       const isWeaponOffer = offer.kind === 'weapon'
@@ -632,7 +662,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     })}
                   </div>
 
-                  <div className="flex flex-col gap-3 border-t border-white/10 pt-4 md:flex-row md:items-center md:justify-between">
+                  <div className="flex flex-col gap-3 border-t border-white/10 pt-4 sm:flex-row sm:items-center sm:justify-between">
                     <p className="text-sm leading-6 text-mist/70">
                       Continue when you are ready to enter Stage{' '}
                       {gameUi.marketPendingWaveNumber}.
@@ -640,7 +670,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     <button
                       type="button"
                       onClick={submitMarketContinue}
-                      className="rr-button-primary"
+                      className="rr-button-primary w-full sm:w-auto"
                     >
                       Continue to Stage {gameUi.marketPendingWaveNumber}
                     </button>
@@ -661,10 +691,10 @@ export function GameScreen({ onExit }: GameScreenProps) {
                 </p>
               </div>
               <div className="flex flex-col gap-3 sm:flex-row">
-                <button type="button" onClick={requestRestart} className="rr-button-secondary">
+                <button type="button" onClick={requestRestart} className="rr-button-secondary w-full sm:w-auto">
                   Restart Run
                 </button>
-                <button type="button" onClick={onExit} className="rr-button-primary">
+                <button type="button" onClick={onExit} className="rr-button-primary w-full sm:w-auto">
                   Return to Camp
                 </button>
               </div>
@@ -672,8 +702,8 @@ export function GameScreen({ onExit }: GameScreenProps) {
           )}
         </div>
 
-        <aside className="space-y-4">
-          <article className="rr-panel px-5 py-5">
+        <aside className="grid gap-4 md:grid-cols-2 2xl:grid-cols-1 2xl:content-start">
+          <article className="rr-panel px-5 py-5 md:col-span-2 2xl:col-span-1">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
@@ -686,7 +716,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
               <div className="rr-chip">Selected class</div>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-1">
               {(['adventurer', 'mage', 'ranger', 'knight'] as const).map((skin) => {
                 const isActive = selectedSkin === skin
                 const classConfig = PLAYER_CLASS_CONFIG[skin]
@@ -733,7 +763,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
             </div>
           </article>
 
-          <article className="rr-panel px-5 py-5">
+          <article className="rr-panel px-5 py-5 md:col-span-2 2xl:col-span-1">
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-[0.32em] text-rune/78">

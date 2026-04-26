@@ -29,6 +29,7 @@ body,
 body {
   margin: 0;
   min-height: 100vh;
+  overflow-x: hidden;
   background-color: #081119;
   color: var(--rr-mist);
   font-family: 'Trebuchet MS', 'Segoe UI', sans-serif;
@@ -76,12 +77,14 @@ select {
 @layer components {
   .rr-panel {
     @apply rounded-[28px] border shadow-aura backdrop-blur-sm;
+    min-width: 0;
     border-color: rgba(255, 255, 255, 0.1);
     background-color: rgba(13, 23, 35, 0.92);
   }
 
   .rr-panel-strong {
     @apply rounded-[32px] border shadow-aura backdrop-blur-sm;
+    min-width: 0;
     border-color: rgba(255, 255, 255, 0.12);
     background-color: #0a1621;
   }
@@ -136,5 +139,20 @@ select {
 
   .rr-upgrade-card:hover {
     background-color: #10202d;
+  }
+
+  .rr-overlay-shell {
+    @apply absolute inset-0 z-10 flex items-start justify-center rounded-[30px] p-3 sm:p-4 md:p-5 lg:p-6;
+    overflow-y: auto;
+    background-color: rgba(7, 16, 25, 0.84);
+  }
+
+  .rr-overlay-panel {
+    @apply w-full rounded-[30px] border p-4 shadow-aura sm:p-5 md:p-6;
+    max-height: min(860px, calc(100vh - 2rem));
+    overflow-y: auto;
+    min-width: 0;
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(10, 22, 33, 0.96);
   }
 }

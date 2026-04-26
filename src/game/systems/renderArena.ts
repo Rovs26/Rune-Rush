@@ -62,8 +62,6 @@ export function renderArena(
   const bounds = getArenaBounds(viewport)
   const backgroundImage = getStageBackgroundImage(state.stage)
 
-  context.clearRect(0, 0, viewport.width, viewport.height)
-
   if (backgroundImage) {
     context.drawImage(backgroundImage, 0, 0, viewport.width, viewport.height)
 

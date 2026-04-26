@@ -1,11 +1,21 @@
 import { RUNE_PICKUP_VISUALS } from '../entities/runePickup'
-import type { RunePickupState } from '../types/game'
+import type { FeedbackEffectState, RunePickupState } from '../types/game'
+
+function getEffectProgress(
+  nowMs: number,
+  startedAtMs: number,
+  durationMs: number,
+) {
+  return Math.max(0, Math.min(1, (nowMs - startedAtMs) / Math.max(1, durationMs)))
+}
 
 export function renderRunePickups(
   context: CanvasRenderingContext2D,
   runePickups: RunePickupState[],
+  worldEffects: FeedbackEffectState[],
 ) {
-  const now = performance.now() / 1000
+  const nowMs = performance.now()
+  const now = nowMs / 1000
 
   runePickups.forEach((runePickup) => {
     const pulse = (Math.sin(now * 5 + runePickup.id * 0.8) + 1) / 2
@@ -79,4 +89,52 @@ export function renderRunePickups(
     context.fill()
     context.restore()
   })
+
+  worldEffects
+    .filter((effect) => effect.kind === 'rune_sparkle')
+    .forEach((effect) => {
+      const progress = getEffectProgress(
+        nowMs,
+        effect.startedAtMs,
+        effect.durationMs,
+      )
+      const alpha = 1 - progress
+      const sparkleRadius = effect.radius * (0.2 + progress)
+
+      context.save()
+      context.strokeStyle = `rgba(255, 247, 220, ${0.12 + alpha * 0.56})`
+      context.lineWidth = 2
+
+      for (let index = 0; index < 4; index += 1) {
+        const angle = (index / 4) * Math.PI * 2 + progress * 0.6
+        const inner = sparkleRadius * 0.45
+        const outer = sparkleRadius
+
+        context.beginPath()
+        context.moveTo(
+          effect.position.x + Math.cos(angle) * inner,
+          effect.position.y + Math.sin(angle) * inner,
+        )
+        context.lineTo(
+          effect.position.x + Math.cos(angle) * outer,
+          effect.position.y + Math.sin(angle) * outer,
+        )
+        context.stroke()
+      }
+
+      context.restore()
+
+      context.save()
+      context.fillStyle = `rgba(111, 228, 207, ${0.08 + alpha * 0.18})`
+      context.beginPath()
+      context.arc(
+        effect.position.x,
+        effect.position.y,
+        sparkleRadius * 0.55,
+        0,
+        Math.PI * 2,
+      )
+      context.fill()
+      context.restore()
+    })
 }

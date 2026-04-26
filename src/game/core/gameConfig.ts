@@ -45,6 +45,24 @@ export const PLAYER_CONFIG = {
   baseRuneMagnetRadius: 120,
 } as const
 
+export const SPRITE_RENDER_CONFIG = {
+  player: {
+    maxSizeMultiplier: 2.02,
+    glowMultiplier: 1.82,
+    outlineMultiplier: 0.92,
+  },
+  enemy: {
+    maxSizeMultiplier: 2.02,
+    glowMultiplier: 1.6,
+    outlineMultiplier: 0.94,
+  },
+  boss: {
+    maxSizeMultiplier: 2.34,
+    glowMultiplier: 1.76,
+    outlineMultiplier: 0.98,
+  },
+} as const
+
 export const DEFAULT_WEAPON_ID = 'rune_bolt' as const satisfies WeaponId
 
 export const MARKET_CONFIG = {
@@ -529,10 +547,23 @@ export const FEEDBACK_CONFIG = {
   playerDamageFlashMs: 150,
   enemyHitFlashMs: 120,
   runeCollectionPulseMs: 220,
+  shake: {
+    playerHitMagnitude: 3,
+    playerHitDurationMs: 120,
+    bossHitMagnitude: 4.2,
+    bossHitDurationMs: 110,
+    fireOrbMagnitude: 4.8,
+    fireOrbDurationMs: 140,
+    rootSlamMagnitude: 6.2,
+    rootSlamDurationMs: 170,
+  },
+  fireOrbPulseMs: 200,
+  enemyDeathBurstMs: 180,
+  runeSparkleMs: 180,
 } as const
 
 export const AUDIO_CONFIG = {
-  masterVolume: 0.8,
+  effectsMasterVolume: 0.8,
   effects: {
     shoot: {
       volume: 0.12,
@@ -561,6 +592,21 @@ export const AUDIO_CONFIG = {
     gameOver: {
       volume: 0.24,
       minIntervalMs: 300,
+    },
+  },
+  music: {
+    masterVolume: 0.28,
+    fadeOutMs: 420,
+    tracks: {
+      menu: {
+        volume: 0.78,
+      },
+      battle: {
+        volume: 0.82,
+      },
+      boss: {
+        volume: 0.88,
+      },
     },
   },
 } as const

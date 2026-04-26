@@ -24,6 +24,7 @@ export type WeaponTraitTag =
   | 'Fast'
   | 'Piercing'
   | 'Explosive'
+export type MusicTrackId = 'menu' | 'battle' | 'boss'
 export type SpecialPowerId =
   | 'rune_burst'
   | 'arcane_nova'
@@ -43,6 +44,10 @@ export type StageBackdropId =
 export type BossAttackKind = 'root_slam' | 'thorn_shot'
 export type ShadePhase = 'normal' | 'warning' | 'dash' | 'recovery'
 export type ProjectileOwner = 'player' | 'enemy' | 'boss'
+export type FeedbackEffectKind =
+  | 'fire_orb_pulse'
+  | 'enemy_death'
+  | 'rune_sparkle'
 
 export type BestRunRecord = {
   score: number
@@ -231,6 +236,24 @@ export type RunePickupState = {
   scoreValue: number
 }
 
+export type FeedbackEffectState = {
+  id: number
+  kind: FeedbackEffectKind
+  position: Vector2
+  radius: number
+  startedAtMs: number
+  durationMs: number
+  isBoss?: boolean
+}
+
+export type FeedbackState = {
+  screenShakeUntilMs: number
+  screenShakeMagnitude: number
+  lastRootSlamImpactUntilMs: number
+  worldEffects: FeedbackEffectState[]
+  nextWorldEffectId: number
+}
+
 export type WaveState = {
   number: number
   isBossStage: boolean
@@ -252,6 +275,7 @@ export type GameState = {
   runePickups: RunePickupState[]
   totalRunesCollected: number
   wave: WaveState
+  feedback: FeedbackState
   upgradeState: UpgradeState
   marketState: MarketState
   nextEnemyId: number

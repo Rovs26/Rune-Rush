@@ -2,6 +2,7 @@ import {
   BOSS_ATTACK_CONFIG,
   FEEDBACK_CONFIG,
   SHADE_CONFIG,
+  SPRITE_RENDER_CONFIG,
   SPITTER_CONFIG,
 } from '../core/gameConfig'
 import { getGameImage } from '../core/assets'
@@ -13,7 +14,7 @@ import {
   SHADE_VISUALS,
   SPITTER_VISUALS,
 } from '../entities/enemy'
-import type { EnemyState } from '../types/game'
+import type { EnemyState, FeedbackEffectState } from '../types/game'
 
 function getFeedbackStrength(
   now: number,
@@ -25,6 +26,14 @@ function getFeedbackStrength(
   }
 
   return Math.max(0, Math.min(1, (untilMs - now) / durationMs))
+}
+
+function getEffectProgress(
+  nowMs: number,
+  startedAtMs: number,
+  durationMs: number,
+) {
+  return Math.max(0, Math.min(1, (nowMs - startedAtMs) / Math.max(1, durationMs)))
 }
 
 function drawBossTelegraph(
@@ -131,24 +140,31 @@ function drawBossTelegraph(
   }
 }
 
-function drawClippedEnemySprite(
+function drawEnemySprite(
   context: CanvasRenderingContext2D,
   enemy: EnemyState,
   sprite: HTMLImageElement,
 ) {
-  const clipRadius = enemy.radius * (enemy.isBoss ? 0.96 : 0.94)
-  const drawSize = enemy.radius * (enemy.isBoss ? 2.46 : 2.22)
+  const maxSize =
+    enemy.radius *
+    (enemy.isBoss
+      ? SPRITE_RENDER_CONFIG.boss.maxSizeMultiplier
+      : SPRITE_RENDER_CONFIG.enemy.maxSizeMultiplier)
+  const aspectRatio = sprite.naturalWidth / Math.max(1, sprite.naturalHeight)
+  const drawWidth =
+    aspectRatio >= 1 ? maxSize : maxSize * aspectRatio
+  const drawHeight =
+    aspectRatio >= 1 ? maxSize / aspectRatio : maxSize
 
   context.save()
-  context.beginPath()
-  context.arc(enemy.position.x, enemy.position.y, clipRadius, 0, Math.PI * 2)
-  context.clip()
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
   context.drawImage(
     sprite,
-    enemy.position.x - drawSize / 2,
-    enemy.position.y - drawSize / 2,
-    drawSize,
-    drawSize,
+    enemy.position.x - drawWidth / 2,
+    enemy.position.y - drawHeight / 2,
+    drawWidth,
+    drawHeight,
   )
   context.restore()
 }
@@ -204,6 +220,7 @@ function getEnemySprite(enemy: EnemyState) {
 export function renderEnemies(
   context: CanvasRenderingContext2D,
   enemies: EnemyState[],
+  worldEffects: FeedbackEffectState[],
 ) {
   const now = performance.now()
 
@@ -349,7 +366,10 @@ export function renderEnemies(
       context.arc(
         enemy.position.x,
         enemy.position.y,
-        enemy.radius * (enemy.isBoss ? 1.84 : 1.72),
+        enemy.radius *
+          (enemy.isBoss
+            ? SPRITE_RENDER_CONFIG.boss.glowMultiplier
+            : SPRITE_RENDER_CONFIG.enemy.glowMultiplier),
         0,
         Math.PI * 2,
       )
@@ -364,56 +384,20 @@ export function renderEnemies(
         : 'rgba(216, 229, 242, 0.55)'
       context.lineWidth = enemy.isBoss ? 2 : 1.5
       context.beginPath()
-      context.arc(enemy.position.x, enemy.position.y, enemy.radius * 0.98, 0, Math.PI * 2)
+      context.arc(
+        enemy.position.x,
+        enemy.position.y,
+        enemy.radius *
+          (enemy.isBoss
+            ? SPRITE_RENDER_CONFIG.boss.outlineMultiplier
+            : SPRITE_RENDER_CONFIG.enemy.outlineMultiplier),
+        0,
+        Math.PI * 2,
+      )
       context.stroke()
       context.restore()
 
-      drawClippedEnemySprite(context, enemy, enemyImage)
-
-      if (hitFlash > 0) {
-        context.save()
-        context.beginPath()
-        context.arc(enemy.position.x, enemy.position.y, enemy.radius * 0.94, 0, Math.PI * 2)
-        context.clip()
-        context.fillStyle = `rgba(255, 244, 219, ${0.12 + hitFlash * 0.26})`
-        context.fillRect(
-          enemy.position.x - enemy.radius * 1.3,
-          enemy.position.y - enemy.radius * 1.3,
-          enemy.radius * 2.6,
-          enemy.radius * 2.6,
-        )
-        context.restore()
-      }
-
-      if (spitterWindupStrength > 0 || spitterShotFlash > 0) {
-        context.save()
-        context.beginPath()
-        context.arc(enemy.position.x, enemy.position.y, enemy.radius * 0.94, 0, Math.PI * 2)
-        context.clip()
-        context.fillStyle = `rgba(215, 249, 191, ${0.08 + spitterWindupStrength * 0.14 + spitterShotFlash * 0.18})`
-        context.fillRect(
-          enemy.position.x - enemy.radius * 1.3,
-          enemy.position.y - enemy.radius * 1.3,
-          enemy.radius * 2.6,
-          enemy.radius * 2.6,
-        )
-        context.restore()
-      }
-
-      if (shadeWarningStrength > 0 || shadeDashTrailStrength > 0) {
-        context.save()
-        context.beginPath()
-        context.arc(enemy.position.x, enemy.position.y, enemy.radius * 0.94, 0, Math.PI * 2)
-        context.clip()
-        context.fillStyle = `rgba(220, 234, 255, ${0.07 + shadeWarningStrength * 0.12 + shadeDashTrailStrength * 0.1})`
-        context.fillRect(
-          enemy.position.x - enemy.radius * 1.3,
-          enemy.position.y - enemy.radius * 1.3,
-          enemy.radius * 2.6,
-          enemy.radius * 2.6,
-        )
-        context.restore()
-      }
+      drawEnemySprite(context, enemy, enemyImage)
     } else {
       context.save()
       context.fillStyle =
@@ -469,17 +453,35 @@ export function renderEnemies(
     if (hitFlash > 0) {
       context.save()
       context.strokeStyle = `rgba(255, 240, 209, ${0.18 + hitFlash * 0.72})`
-      context.lineWidth = 2
+      context.lineWidth = enemy.isBoss ? 3.5 : 2
       context.beginPath()
       context.arc(
         enemy.position.x,
         enemy.position.y,
-        enemy.radius * (1.02 + (1 - hitFlash) * 0.52),
+        enemy.radius *
+          (enemy.isBoss
+            ? 1.16 + (1 - hitFlash) * 0.6
+            : 1.02 + (1 - hitFlash) * 0.52),
         0,
         Math.PI * 2,
       )
       context.stroke()
       context.restore()
+
+      if (enemy.isBoss) {
+        context.save()
+        context.fillStyle = `rgba(255, 240, 209, ${0.08 + hitFlash * 0.16})`
+        context.beginPath()
+        context.arc(
+          enemy.position.x,
+          enemy.position.y,
+          enemy.radius * (1.08 + (1 - hitFlash) * 0.2),
+          0,
+          Math.PI * 2,
+        )
+        context.fill()
+        context.restore()
+      }
     }
 
     if (!enemy.isBoss) {
@@ -501,4 +503,60 @@ export function renderEnemies(
       context.restore()
     }
   })
+
+  worldEffects
+    .filter((effect) => effect.kind === 'enemy_death')
+    .forEach((effect) => {
+      const progress = getEffectProgress(
+        now,
+        effect.startedAtMs,
+        effect.durationMs,
+      )
+      const alpha = 1 - progress
+      const radius = effect.radius * (0.34 + progress * 0.96)
+
+      context.save()
+      context.fillStyle = effect.isBoss
+        ? `rgba(231, 199, 107, ${0.06 + alpha * 0.14})`
+        : `rgba(216, 229, 242, ${0.05 + alpha * 0.12})`
+      context.beginPath()
+      context.arc(effect.position.x, effect.position.y, radius * 0.68, 0, Math.PI * 2)
+      context.fill()
+      context.restore()
+
+      context.save()
+      context.strokeStyle = effect.isBoss
+        ? `rgba(231, 199, 107, ${0.2 + alpha * 0.52})`
+        : `rgba(216, 229, 242, ${0.12 + alpha * 0.42})`
+      context.lineWidth = effect.isBoss ? 4 : 2.6
+      context.beginPath()
+      context.arc(effect.position.x, effect.position.y, radius, 0, Math.PI * 2)
+      context.stroke()
+      context.restore()
+
+      context.save()
+      context.strokeStyle = effect.isBoss
+        ? `rgba(255, 240, 209, ${0.18 + alpha * 0.44})`
+        : `rgba(255, 255, 255, ${0.1 + alpha * 0.28})`
+      context.lineWidth = 2
+
+      for (let index = 0; index < 5; index += 1) {
+        const angle = (index / 5) * Math.PI * 2 + progress * 0.45
+        const inner = radius * 0.46
+        const outer = radius * (effect.isBoss ? 1.18 : 0.9)
+
+        context.beginPath()
+        context.moveTo(
+          effect.position.x + Math.cos(angle) * inner,
+          effect.position.y + Math.sin(angle) * inner,
+        )
+        context.lineTo(
+          effect.position.x + Math.cos(angle) * outer,
+          effect.position.y + Math.sin(angle) * outer,
+        )
+        context.stroke()
+      }
+
+      context.restore()
+    })
 }

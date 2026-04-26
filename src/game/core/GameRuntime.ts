@@ -24,7 +24,11 @@ import { updateEnemies } from '../systems/updateEnemies'
 import { updatePlayer } from '../systems/updatePlayer'
 import { updateProjectiles } from '../systems/updateProjectiles'
 import { updateRunePickups } from '../systems/updateRunePickups'
-import type { GameState, Viewport } from '../types/game'
+import type {
+  FeedbackEffectKind,
+  GameState,
+  Viewport,
+} from '../types/game'
 import {
   clearPendingMarketContinue,
   clearPendingMarketPurchase,
@@ -73,6 +77,13 @@ function createInitialState(viewport: Viewport): GameState {
     runePickups: [],
     totalRunesCollected: 0,
     wave: waveStart.wave,
+    feedback: {
+      screenShakeUntilMs: 0,
+      screenShakeMagnitude: 0,
+      lastRootSlamImpactUntilMs: 0,
+      worldEffects: [],
+      nextWorldEffectId: 1,
+    },
     upgradeState: {
       currentChoices: [],
       pendingWaveNumber: null,
@@ -146,6 +157,7 @@ export class GameRuntime {
     const dashRequested = this.input.consumeDash()
     const specialRequested = this.input.consumeSpecial()
     const arenaBounds = getArenaBounds(viewport)
+    const now = performance.now()
 
     if (restartRequested) {
       clearPendingUpgradeSelection()
@@ -194,6 +206,7 @@ export class GameRuntime {
       )
       this.state.projectiles.push(...enemyUpdateState.spawnedProjectiles)
       this.state.nextProjectileId = enemyUpdateState.nextProjectileId
+      this.maybeTriggerRootSlamShake()
 
       if (enemyUpdateState.bossAttackDamage > 0) {
         this.applyPlayerDamage(enemyUpdateState.bossAttackDamage, 'impact')
@@ -234,6 +247,41 @@ export class GameRuntime {
       this.state.enemies = projectileCollisionState.enemies
       this.state.score += projectileCollisionState.scoreGained
 
+      if (projectileCollisionState.bossHitCount > 0) {
+        this.triggerScreenShake(
+          FEEDBACK_CONFIG.shake.bossHitMagnitude,
+          FEEDBACK_CONFIG.shake.bossHitDurationMs,
+        )
+      }
+
+      projectileCollisionState.fireOrbExplosions.forEach((explosion) => {
+        this.pushWorldEffect(
+          'fire_orb_pulse',
+          explosion.position.x,
+          explosion.position.y,
+          explosion.radius,
+          FEEDBACK_CONFIG.fireOrbPulseMs,
+        )
+      })
+
+      if (projectileCollisionState.fireOrbExplosions.length > 0) {
+        this.triggerScreenShake(
+          FEEDBACK_CONFIG.shake.fireOrbMagnitude,
+          FEEDBACK_CONFIG.shake.fireOrbDurationMs,
+        )
+      }
+
+      projectileCollisionState.defeatedEnemies.forEach((enemy) => {
+        this.pushWorldEffect(
+          'enemy_death',
+          enemy.position.x,
+          enemy.position.y,
+          enemy.radius * (enemy.isBoss ? 1.85 : 1.35),
+          FEEDBACK_CONFIG.enemyDeathBurstMs,
+          enemy.isBoss,
+        )
+      })
+
       if (projectileCollisionState.hitCount > 0) {
         playSound('hit')
       }
@@ -269,6 +317,15 @@ export class GameRuntime {
 
       if (runeCollectionState.runesCollected > 0) {
         playSound('rune')
+        runeCollectionState.collectedPositions.forEach((position) => {
+          this.pushWorldEffect(
+            'rune_sparkle',
+            position.x,
+            position.y,
+            PLAYER_CONFIG.radius * 1.2,
+            FEEDBACK_CONFIG.runeSparkleMs,
+          )
+        })
       }
 
       const enemyCollisionState = handleEnemyCollisions(
@@ -321,11 +378,22 @@ export class GameRuntime {
       })
     }
 
+    this.pruneFeedbackEffects(now)
+    context.save()
+    context.setTransform(viewport.pixelRatio, 0, 0, viewport.pixelRatio, 0, 0)
+    context.clearRect(0, 0, viewport.width, viewport.height)
+    context.restore()
+
+    const shakeOffset = this.getScreenShakeOffset(now)
+
+    context.save()
+    context.translate(shakeOffset.x, shakeOffset.y)
     renderArena(context, viewport, this.state)
-    renderProjectiles(context, this.state.projectiles)
-    renderRunePickups(context, this.state.runePickups)
-    renderEnemies(context, this.state.enemies)
+    renderProjectiles(context, this.state.projectiles, this.state.feedback.worldEffects)
+    renderRunePickups(context, this.state.runePickups, this.state.feedback.worldEffects)
+    renderEnemies(context, this.state.enemies, this.state.feedback.worldEffects)
     renderPlayer(context, this.state.player)
+    context.restore()
     renderHud(context, viewport, this.state)
 
     this.publishUiState()
@@ -355,6 +423,10 @@ export class GameRuntime {
     this.state.marketState.rerollCount = 0
     this.state.marketState.offerRollIndex = 0
     this.state.phase = 'playing'
+    this.state.feedback.screenShakeUntilMs = 0
+    this.state.feedback.screenShakeMagnitude = 0
+    this.state.feedback.lastRootSlamImpactUntilMs = 0
+    this.state.feedback.worldEffects = []
   }
 
   private enterUpgradeSelection() {
@@ -377,6 +449,7 @@ export class GameRuntime {
     this.state.marketState.reason = null
     this.state.marketState.rerollCount = 0
     this.state.marketState.offerRollIndex = 0
+    this.state.feedback.worldEffects = []
   }
 
   private enterMarket(reason: 'milestone' | 'boss') {
@@ -399,6 +472,7 @@ export class GameRuntime {
     this.state.marketState.reason = reason
     this.state.marketState.rerollCount = 0
     this.state.marketState.offerRollIndex = 0
+    this.state.feedback.worldEffects = []
     this.refreshMarketOffers()
     this.state.nonBossClearsSinceMarket = 0
   }
@@ -642,6 +716,17 @@ export class GameRuntime {
       0,
     )
 
+    defeatedEnemies.forEach((enemy) => {
+      this.pushWorldEffect(
+        'enemy_death',
+        enemy.position.x,
+        enemy.position.y,
+        enemy.radius * (enemy.isBoss ? 1.85 : 1.35),
+        FEEDBACK_CONFIG.enemyDeathBurstMs,
+        enemy.isBoss,
+      )
+    })
+
     if (defeatedEnemies.some((enemy) => enemy.isBoss)) {
       this.state.projectiles = this.state.projectiles.filter(
         (projectile) => projectile.owner !== 'boss',
@@ -685,6 +770,10 @@ export class GameRuntime {
     player.health = Math.max(0, player.health - adjustedDamage)
     player.damageCooldownRemaining = PLAYER_CONFIG.damageCooldown
     player.damageFlashUntilMs = now + FEEDBACK_CONFIG.playerDamageFlashMs
+    this.triggerScreenShake(
+      FEEDBACK_CONFIG.shake.playerHitMagnitude,
+      FEEDBACK_CONFIG.shake.playerHitDurationMs,
+    )
     playSound('playerHit')
   }
 
@@ -767,6 +856,115 @@ export class GameRuntime {
     this.lastFrameTime = time
 
     return deltaTime
+  }
+
+  private triggerScreenShake(magnitude: number, durationMs: number) {
+    if (!this.state) {
+      return
+    }
+
+    const now = performance.now()
+    this.state.feedback.screenShakeMagnitude = Math.max(
+      now < this.state.feedback.screenShakeUntilMs
+        ? this.state.feedback.screenShakeMagnitude
+        : 0,
+      magnitude,
+    )
+    this.state.feedback.screenShakeUntilMs = Math.max(
+      this.state.feedback.screenShakeUntilMs,
+      now + durationMs,
+    )
+  }
+
+  private getScreenShakeOffset(now: number) {
+    if (
+      !this.state ||
+      this.state.feedback.screenShakeUntilMs <= now ||
+      this.state.feedback.screenShakeMagnitude <= 0
+    ) {
+      return { x: 0, y: 0 }
+    }
+
+    const remainingRatio = Math.max(
+      0,
+      Math.min(
+        1,
+        (this.state.feedback.screenShakeUntilMs - now) / 180,
+      ),
+    )
+    const magnitude =
+      this.state.feedback.screenShakeMagnitude * remainingRatio
+
+    return {
+      x: Math.sin(now * 0.11) * magnitude,
+      y: Math.cos(now * 0.15 + 0.8) * magnitude * 0.9,
+    }
+  }
+
+  private pruneFeedbackEffects(now: number) {
+    if (!this.state) {
+      return
+    }
+
+    this.state.feedback.worldEffects = this.state.feedback.worldEffects.filter(
+      (effect) => effect.startedAtMs + effect.durationMs > now,
+    )
+
+    if (this.state.feedback.screenShakeUntilMs <= now) {
+      this.state.feedback.screenShakeUntilMs = 0
+      this.state.feedback.screenShakeMagnitude = 0
+    }
+  }
+
+  private pushWorldEffect(
+    kind: FeedbackEffectKind,
+    x: number,
+    y: number,
+    radius: number,
+    durationMs: number,
+    isBoss = false,
+  ) {
+    if (!this.state) {
+      return
+    }
+
+    this.state.feedback.worldEffects.push({
+      id: this.state.feedback.nextWorldEffectId,
+      kind,
+      position: { x, y },
+      radius,
+      startedAtMs: performance.now(),
+      durationMs,
+      isBoss,
+    })
+    this.state.feedback.nextWorldEffectId += 1
+  }
+
+  private maybeTriggerRootSlamShake() {
+    if (!this.state) {
+      return
+    }
+
+    const latestRootSlamImpactUntilMs = this.state.enemies.reduce(
+      (latest, enemy) =>
+        Math.max(latest, enemy.rootSlamImpactUntilMs ?? 0),
+      0,
+    )
+
+    if (
+      latestRootSlamImpactUntilMs <= 0 ||
+      latestRootSlamImpactUntilMs ===
+        this.state.feedback.lastRootSlamImpactUntilMs
+    ) {
+      return
+    }
+
+    this.state.feedback.lastRootSlamImpactUntilMs =
+      latestRootSlamImpactUntilMs
+    this.triggerScreenShake(
+      FEEDBACK_CONFIG.shake.rootSlamMagnitude,
+      FEEDBACK_CONFIG.shake.rootSlamDurationMs,
+    )
   }
 
   private syncViewport(context: CanvasRenderingContext2D): Viewport {

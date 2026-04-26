@@ -2,6 +2,7 @@ import {
   FEEDBACK_CONFIG,
   PLAYER_CONFIG,
   SPECIAL_POWER_CONFIG,
+  SPRITE_RENDER_CONFIG,
 } from '../core/gameConfig'
 import { getGameImage, getPlayerImageKey } from '../core/assets'
 import { PLAYER_VISUALS } from '../entities/player'
@@ -19,27 +20,30 @@ function getFeedbackStrength(
   return Math.max(0, Math.min(1, (untilMs - now) / durationMs))
 }
 
-function drawClippedPlayerSprite(
+function drawPlayerSprite(
   context: CanvasRenderingContext2D,
   position: Vector2,
   radius: number,
   sprite: HTMLImageElement,
   alpha: number,
 ) {
-  const clipRadius = radius * 0.92
-  const drawSize = radius * 2.18
+  const maxSize = radius * SPRITE_RENDER_CONFIG.player.maxSizeMultiplier
+  const aspectRatio = sprite.naturalWidth / Math.max(1, sprite.naturalHeight)
+  const drawWidth =
+    aspectRatio >= 1 ? maxSize : maxSize * aspectRatio
+  const drawHeight =
+    aspectRatio >= 1 ? maxSize / aspectRatio : maxSize
 
   context.save()
   context.globalAlpha = alpha
-  context.beginPath()
-  context.arc(position.x, position.y, clipRadius, 0, Math.PI * 2)
-  context.clip()
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
   context.drawImage(
     sprite,
-    position.x - drawSize / 2,
-    position.y - drawSize / 2,
-    drawSize,
-    drawSize,
+    position.x - drawWidth / 2,
+    position.y - drawHeight / 2,
+    drawWidth,
+    drawHeight,
   )
   context.restore()
 }
@@ -344,7 +348,7 @@ export function renderPlayer(
     context.arc(
       player.position.x,
       player.position.y,
-      player.radius * 1.95,
+      player.radius * SPRITE_RENDER_CONFIG.player.glowMultiplier,
       0,
       Math.PI * 2,
     )
@@ -360,11 +364,17 @@ export function renderPlayer(
         : 'rgba(216, 229, 242, 0.82)'
     context.lineWidth = 2
     context.beginPath()
-    context.arc(player.position.x, player.position.y, player.radius * 0.96, 0, Math.PI * 2)
+    context.arc(
+      player.position.x,
+      player.position.y,
+      player.radius * SPRITE_RENDER_CONFIG.player.outlineMultiplier,
+      0,
+      Math.PI * 2,
+    )
     context.stroke()
     context.restore()
 
-    drawClippedPlayerSprite(
+    drawPlayerSprite(
       context,
       player.position,
       player.radius,
@@ -377,19 +387,6 @@ export function renderPlayer(
     )
 
     if (damageFlash > 0) {
-      context.save()
-      context.beginPath()
-      context.arc(player.position.x, player.position.y, player.radius * 0.92, 0, Math.PI * 2)
-      context.clip()
-      context.fillStyle = `rgba(255, 240, 209, ${0.08 + damageFlash * 0.18})`
-      context.fillRect(
-        player.position.x - player.radius * 1.2,
-        player.position.y - player.radius * 1.2,
-        player.radius * 2.4,
-        player.radius * 2.4,
-      )
-      context.restore()
-
       drawPlayerDamageFlash(context, player, damageFlash)
     }
 

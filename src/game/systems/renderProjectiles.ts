@@ -1,11 +1,21 @@
 import { PROJECTILE_VISUALS } from '../entities/projectile'
-import type { ProjectileState } from '../types/game'
+import type { FeedbackEffectState, ProjectileState } from '../types/game'
+
+function getEffectProgress(
+  nowMs: number,
+  startedAtMs: number,
+  durationMs: number,
+) {
+  return Math.max(0, Math.min(1, (nowMs - startedAtMs) / Math.max(1, durationMs)))
+}
 
 export function renderProjectiles(
   context: CanvasRenderingContext2D,
   projectiles: ProjectileState[],
+  worldEffects: FeedbackEffectState[],
 ) {
-  const now = performance.now() / 1000
+  const nowMs = performance.now()
+  const now = nowMs / 1000
 
   projectiles.forEach((projectile) => {
     const speed = Math.hypot(projectile.velocity.x, projectile.velocity.y)
@@ -350,4 +360,43 @@ export function renderProjectiles(
     context.fill()
     context.restore()
   })
+
+  worldEffects
+    .filter((effect) => effect.kind === 'fire_orb_pulse')
+    .forEach((effect) => {
+      const progress = getEffectProgress(
+        nowMs,
+        effect.startedAtMs,
+        effect.durationMs,
+      )
+      const alpha = 1 - progress
+      const pulseRadius = effect.radius * (0.28 + progress)
+
+      context.save()
+      context.fillStyle = `rgba(255, 153, 76, ${0.08 + alpha * 0.14})`
+      context.beginPath()
+      context.arc(
+        effect.position.x,
+        effect.position.y,
+        pulseRadius * 0.76,
+        0,
+        Math.PI * 2,
+      )
+      context.fill()
+      context.restore()
+
+      context.save()
+      context.strokeStyle = `rgba(255, 223, 171, ${0.18 + alpha * 0.56})`
+      context.lineWidth = 4 - progress * 1.8
+      context.beginPath()
+      context.arc(
+        effect.position.x,
+        effect.position.y,
+        pulseRadius,
+        0,
+        Math.PI * 2,
+      )
+      context.stroke()
+      context.restore()
+    })
 }

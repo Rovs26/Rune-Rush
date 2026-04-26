@@ -18,6 +18,7 @@ export function handleRuneCollection(
   const survivingRunePickups: RunePickupState[] = []
   let runesCollected = 0
   let scoreGained = 0
+  const collectedPositions: RunePickupState['position'][] = []
 
   runePickups.forEach((runePickup) => {
     if (!isCollected(player, runePickup)) {
@@ -28,11 +29,13 @@ export function handleRuneCollection(
     runesCollected += 1
     scoreGained += runePickup.scoreValue
     player.runePulseUntilMs = now + FEEDBACK_CONFIG.runeCollectionPulseMs
+    collectedPositions.push({ ...runePickup.position })
   })
 
   return {
     runePickups: survivingRunePickups,
     runesCollected,
     scoreGained,
+    collectedPositions,
   }
 }

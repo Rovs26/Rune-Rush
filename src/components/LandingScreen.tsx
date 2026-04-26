@@ -5,7 +5,13 @@ import {
   SPECIAL_POWER_CONFIG,
   WEAPON_CONFIG,
 } from '../game/core/gameConfig'
-import { getAudioMuted, setAudioMuted } from '../game/core/audio'
+import {
+  getMusicMuted,
+  getSfxMuted,
+  setMusicMuted,
+  setMusicTrack,
+  setSfxMuted,
+} from '../game/core/audio'
 import {
   clearBestRun,
   getBestRun,
@@ -145,10 +151,12 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
     getSelectedPlayerSkin(),
   )
   const [bestRun, setBestRun] = useState(() => getBestRun())
-  const [isAudioMuted, setIsAudioMuted] = useState(() => getAudioMuted())
+  const [isSfxMuted, setIsSfxMutedState] = useState(() => getSfxMuted())
+  const [isMusicMuted, setIsMusicMutedState] = useState(() => getMusicMuted())
 
   useEffect(() => {
     preloadGameAssets()
+    setMusicTrack('menu')
   }, [])
 
   const selectedClassConfig = PLAYER_CLASS_CONFIG[selectedClass]
@@ -159,16 +167,16 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
       <div className="pointer-events-none absolute left-10 top-12 h-28 w-28 rounded-[32px] border border-rune/20 bg-rune/5" />
       <div className="pointer-events-none absolute bottom-12 right-10 h-36 w-36 rounded-full border border-ember/15 bg-ember/5" />
 
-      <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 py-8 md:px-10 lg:px-12">
-        <section className="rr-panel-strong p-7 md:p-10">
-          <div className="flex flex-col gap-8 xl:flex-row xl:items-start xl:justify-between">
+      <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-4 py-6 sm:px-6 md:px-8 lg:px-10 xl:px-12">
+        <section className="rr-panel-strong p-5 sm:p-7 md:p-8 lg:p-10">
+          <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
             <div className="max-w-3xl">
               <div className="rr-chip">
                 <span className="h-2 w-2 rounded-full bg-rune shadow-[0_0_12px_rgba(111,228,207,0.65)]" />
                 Flat arcane forest run
               </div>
 
-              <div className="mt-7 flex flex-col gap-5 md:flex-row md:items-start">
+              <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-start md:gap-5">
                 <img
                   src="/rune-mark.svg"
                   alt="Rune Rush emblem"
@@ -179,7 +187,7 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
                   <p className="text-sm uppercase tracking-[0.42em] text-rune/82">
                     Rune Rush
                   </p>
-                  <h1 className="max-w-3xl text-4xl leading-[0.95] text-white md:text-6xl xl:text-[4.8rem]">
+                  <h1 className="max-w-3xl text-[2.35rem] leading-[0.95] text-white sm:text-5xl md:text-6xl xl:text-[4.8rem]">
                     Hold the clearing.
                     <br />
                     Shape the run.
@@ -192,22 +200,35 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
               </div>
             </div>
 
-            <div className="rr-panel w-full max-w-[340px] px-5 py-5">
-              <div className="flex items-center justify-between gap-3">
+            <div className="rr-panel w-full max-w-none px-5 py-5 lg:max-w-[340px]">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
                   Best Run
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextMuted = !isAudioMuted
-                    setAudioMuted(nextMuted)
-                    setIsAudioMuted(nextMuted)
-                  }}
-                  className="rr-button-secondary px-4 py-2 text-xs"
-                >
-                  {isAudioMuted ? 'Muted' : 'Sound On'}
-                </button>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextMuted = !isSfxMuted
+                      setSfxMuted(nextMuted)
+                      setIsSfxMutedState(nextMuted)
+                    }}
+                    className="rr-button-secondary w-full px-4 py-2 text-xs sm:w-auto"
+                  >
+                    {isSfxMuted ? 'SFX Off' : 'SFX On'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextMuted = !isMusicMuted
+                      setMusicMuted(nextMuted)
+                      setIsMusicMutedState(nextMuted)
+                    }}
+                    className="rr-button-secondary w-full px-4 py-2 text-xs sm:w-auto"
+                  >
+                    {isMusicMuted ? 'Music Off' : 'Music On'}
+                  </button>
+                </div>
               </div>
 
               {bestRun ? (
@@ -258,8 +279,8 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
           </div>
         </section>
 
-        <section className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-          <article className="rr-panel px-6 py-6">
+        <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
+          <article className="rr-panel px-5 py-5 sm:px-6 sm:py-6">
             <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
               Start Game
             </p>
@@ -306,14 +327,17 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
 
             <button
               type="button"
-              onClick={onStart}
-              className="rr-button-primary mt-6"
+              onClick={() => {
+                setMusicTrack('battle')
+                onStart()
+              }}
+              className="rr-button-primary mt-6 w-full sm:w-auto"
             >
               Start Game
             </button>
           </article>
 
-          <article className="rr-panel px-6 py-6">
+          <article className="rr-panel px-5 py-5 sm:px-6 sm:py-6">
             <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
               How to Play
             </p>
@@ -331,7 +355,7 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
             </div>
           </article>
 
-          <article className="rr-panel px-6 py-6 xl:col-span-2">
+          <article className="rr-panel px-5 py-5 sm:px-6 sm:py-6 lg:col-span-2">
             <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
@@ -345,7 +369,7 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
               </p>
             </div>
 
-            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="mt-5 grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
               {(['adventurer', 'mage', 'ranger', 'knight'] as const).map((playerClass) => {
                 const classConfig = PLAYER_CLASS_CONFIG[playerClass]
                 const isActive = selectedClass === playerClass
@@ -358,7 +382,7 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
                       setSelectedPlayerSkin(playerClass)
                       setSelectedClassState(playerClass)
                     }}
-                    className={`rr-toggle min-h-[210px] ${isActive ? 'rr-toggle-active' : ''}`}
+                    className={`rr-toggle min-h-[190px] lg:min-h-[210px] ${isActive ? 'rr-toggle-active' : ''}`}
                   >
                     <div>
                       <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
