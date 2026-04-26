@@ -1,7 +1,10 @@
 import type {
   ArenaBounds,
+  BossKind,
+  NormalEnemyKind,
   PlayerClass,
   SpecialPowerId,
+  StageBackdropId,
   Vector2,
   Viewport,
 } from '../types/game'
@@ -21,6 +24,7 @@ export const ARENA_CONFIG = {
   panel: 'rgba(4, 8, 18, 0.84)',
   panelBorder: 'rgba(216, 229, 242, 0.18)',
   pauseOverlay: 'rgba(5, 8, 20, 0.58)',
+  imageOverlay: 'rgba(4, 9, 18, 0.46)',
 } as const
 
 export const PLAYER_CONFIG = {
@@ -40,13 +44,14 @@ export const PLAYER_CLASS_CONFIG: Record<
   PlayerClass,
   {
     label: string
-    specialPowerId: SpecialPowerId
+    specialPowerId: SpecialPowerId | null
     maxHealth: number
     moveSpeedMultiplier: number
     damageMultiplier: number
     fireCooldownMultiplier: number
     dashCooldownMultiplier: number
     magnetRadiusMultiplier: number
+    contactDamageTakenMultiplier: number
   }
 > = {
   adventurer: {
@@ -58,6 +63,7 @@ export const PLAYER_CLASS_CONFIG: Record<
     fireCooldownMultiplier: 1,
     dashCooldownMultiplier: 0.85,
     magnetRadiusMultiplier: 1,
+    contactDamageTakenMultiplier: 1,
   },
   mage: {
     label: 'Mage',
@@ -68,6 +74,29 @@ export const PLAYER_CLASS_CONFIG: Record<
     fireCooldownMultiplier: 1.12,
     dashCooldownMultiplier: 1,
     magnetRadiusMultiplier: 1.25,
+    contactDamageTakenMultiplier: 1,
+  },
+  ranger: {
+    label: 'Ranger',
+    specialPowerId: 'arrow_volley',
+    maxHealth: 85,
+    moveSpeedMultiplier: 1.12,
+    damageMultiplier: 0.82,
+    fireCooldownMultiplier: 0.72,
+    dashCooldownMultiplier: 1,
+    magnetRadiusMultiplier: 1.12,
+    contactDamageTakenMultiplier: 1,
+  },
+  knight: {
+    label: 'Knight',
+    specialPowerId: 'guardian_stand',
+    maxHealth: 130,
+    moveSpeedMultiplier: 0.85,
+    damageMultiplier: 1,
+    fireCooldownMultiplier: 1.15,
+    dashCooldownMultiplier: 1.15,
+    magnetRadiusMultiplier: 1,
+    contactDamageTakenMultiplier: 0.72,
   },
 }
 
@@ -85,6 +114,11 @@ export const SPECIAL_POWER_CONFIG: Record<
     projectileDamage?: number
     projectileSpeedMultiplier?: number
     projectileLifetimeMultiplier?: number
+    spreadRadians?: number
+    contactDamageTakenMultiplierWhileActive?: number
+    projectileDamageTakenMultiplierWhileActive?: number
+    retaliationDamage?: number
+    retaliationCooldownMs?: number
   }
 > = {
   rune_burst: {
@@ -106,6 +140,27 @@ export const SPECIAL_POWER_CONFIG: Record<
     projectileSpeedMultiplier: 0.82,
     projectileLifetimeMultiplier: 0.9,
   },
+  arrow_volley: {
+    name: 'Arrow Volley',
+    cooldown: 7,
+    effectDurationMs: 220,
+    accentColor: 'rgba(231, 199, 107, 0.88)',
+    projectileCount: 5,
+    projectileDamage: 10,
+    projectileSpeedMultiplier: 1.35,
+    projectileLifetimeMultiplier: 1.2,
+    spreadRadians: (55 * Math.PI) / 180,
+  },
+  guardian_stand: {
+    name: 'Guardian Stand',
+    cooldown: 11,
+    effectDurationMs: 3000,
+    accentColor: 'rgba(216, 229, 242, 0.9)',
+    contactDamageTakenMultiplierWhileActive: 0.35,
+    projectileDamageTakenMultiplierWhileActive: 0.6,
+    retaliationDamage: 8,
+    retaliationCooldownMs: 500,
+  },
 }
 
 export const ENEMY_CONFIG = {
@@ -122,6 +177,120 @@ export const ENEMY_CONFIG = {
   spawnJitter: 18,
   baseScoreValue: 20,
   scorePerWave: 4,
+} as const
+
+export const BAT_CONFIG = {
+  radiusMultiplier: 0.75,
+  speedMultiplier: 1.45,
+  baseHealth: 14,
+  healthPerTier: 4,
+  touchDamageMultiplier: 0.75,
+  scoreMultiplier: 0.85,
+  wobbleAmplitude: 0.72,
+  wobbleFrequency: 8.5,
+} as const
+
+export const BRUTE_CONFIG = {
+  radiusMultiplier: 1.35,
+  speedMultiplier: 0.6,
+  baseHealth: 80,
+  healthPerTier: 12,
+  touchDamageMultiplier: 1.6,
+  scoreMultiplier: 1.45,
+  knockbackReceivedMultiplier: 0.35,
+} as const
+
+export const SPITTER_CONFIG = {
+  radiusMultiplier: 1,
+  speedMultiplier: 0.75,
+  baseHealth: 32,
+  healthPerTier: 6,
+  touchDamageMultiplier: 0.6,
+  scoreMultiplier: 1.1,
+  preferredRange: 170,
+  tooCloseRange: 115,
+  shootCooldown: 2.4,
+  windupDuration: 0.35,
+  shootFlashMs: 180,
+  projectileDamage: 9,
+  projectileSpeedMultiplier: 0.55,
+  projectileLifetimeMultiplier: 2.8,
+  projectileRadiusMultiplier: 1.35,
+} as const
+
+export const SHADE_CONFIG = {
+  radiusMultiplier: 0.9,
+  speedMultiplier: 1.1,
+  dashSpeedMultiplier: 3,
+  baseHealth: 26,
+  healthPerTier: 6,
+  touchDamageMultiplier: 1.25,
+  scoreMultiplier: 1.25,
+  normalDuration: 1.4,
+  warningDuration: 0.45,
+  dashDuration: 0.28,
+  recoveryDuration: 0.65,
+} as const
+
+export const BOSS_CONFIG: Record<
+  BossKind,
+  {
+    name: string
+    radiusMultiplier: number
+    speedMultiplier: number
+    baseHealth: number
+    healthPerStage: number
+    touchDamage: number
+    scoreMultiplier: number
+  }
+> = {
+  elder_treant: {
+    name: 'Elder Treant',
+    radiusMultiplier: 2.5,
+    speedMultiplier: 0.55,
+    baseHealth: 240,
+    healthPerStage: 35,
+    touchDamage: 16,
+    scoreMultiplier: 6,
+  },
+  moonfang_alpha: {
+    name: 'Moonfang Alpha',
+    radiusMultiplier: 2.18,
+    speedMultiplier: 0.9,
+    baseHealth: 188,
+    healthPerStage: 28,
+    touchDamage: 15,
+    scoreMultiplier: 5.8,
+  },
+  crystal_wyrm: {
+    name: 'Crystal Wyrm',
+    radiusMultiplier: 2.34,
+    speedMultiplier: 0.72,
+    baseHealth: 214,
+    healthPerStage: 31,
+    touchDamage: 15,
+    scoreMultiplier: 5.9,
+  },
+} as const
+
+export const BOSS_ATTACK_CONFIG = {
+  rootSlam: {
+    cooldown: 4.5,
+    warningDuration: 0.85,
+    radius: 130,
+    damage: 18,
+    impactFlashMs: 260,
+  },
+  thornShot: {
+    cooldown: 3.2,
+    warningDuration: 0.42,
+    projectileCount: 3,
+    damage: 10,
+    projectileSpeedMultiplier: 0.68,
+    projectileLifetimeMultiplier: 2.4,
+    spreadRadians: 0.5,
+    castFlashMs: 220,
+  },
 } as const
 
 export const PROJECTILE_CONFIG = {
@@ -192,10 +361,16 @@ export const UPGRADE_CONFIG = {
 
 export const WAVE_CONFIG = {
   baseEnemyCount: 4,
-  enemiesPerWave: 2,
+  enemiesPerWave: 1,
   baseDuration: 10,
   durationPerWave: 1.4,
   maxDuration: 18,
+  enemyCountCap: 20,
+} as const
+
+export const STAGE_MAP_CONFIG = {
+  visibleNodes: 5,
+  bossInterval: 5,
 } as const
 
 export const RUNE_NODES = [
@@ -232,7 +407,30 @@ export function getPlayerSpawnPosition(viewport: Viewport): Vector2 {
 }
 
 export function getWaveEnemyCount(waveNumber: number) {
-  return WAVE_CONFIG.baseEnemyCount + (waveNumber - 1) * WAVE_CONFIG.enemiesPerWave
+  if (waveNumber <= 4) {
+    return waveNumber + 3
+  }
+
+  if (waveNumber <= 9) {
+    return waveNumber + 2
+  }
+
+  if (waveNumber <= 14) {
+    return waveNumber + 1
+  }
+
+  if (waveNumber <= 16) {
+    return waveNumber
+  }
+
+  return Math.min(
+    16 + Math.floor((waveNumber - 16) / 2),
+    WAVE_CONFIG.enemyCountCap,
+  )
+}
+
+export function isBossStage(stageNumber: number) {
+  return stageNumber % STAGE_MAP_CONFIG.bossInterval === 0
 }
 
 export function getWaveDuration(waveNumber: number) {
@@ -248,6 +446,150 @@ export function getEnemyMaxHealth(waveNumber: number) {
   return ENEMY_CONFIG.baseHealth + healthTier * ENEMY_CONFIG.healthPerTier
 }
 
+export function getBatMaxHealth(waveNumber: number) {
+  const healthTier = Math.floor((waveNumber - 1) / ENEMY_CONFIG.healthTierEvery)
+
+  return BAT_CONFIG.baseHealth + healthTier * BAT_CONFIG.healthPerTier
+}
+
 export function getEnemyScoreValue(waveNumber: number) {
   return ENEMY_CONFIG.baseScoreValue + (waveNumber - 1) * ENEMY_CONFIG.scorePerWave
+}
+
+export function getBatScoreValue(waveNumber: number) {
+  return Math.round(getEnemyScoreValue(waveNumber) * BAT_CONFIG.scoreMultiplier)
+}
+
+export function getBruteMaxHealth(waveNumber: number) {
+  const healthTier = Math.floor((waveNumber - 1) / ENEMY_CONFIG.healthTierEvery)
+
+  return BRUTE_CONFIG.baseHealth + healthTier * BRUTE_CONFIG.healthPerTier
+}
+
+export function getBruteScoreValue(waveNumber: number) {
+  return Math.round(getEnemyScoreValue(waveNumber) * BRUTE_CONFIG.scoreMultiplier)
+}
+
+export function getSpitterMaxHealth(waveNumber: number) {
+  const healthTier = Math.floor((waveNumber - 1) / ENEMY_CONFIG.healthTierEvery)
+
+  return SPITTER_CONFIG.baseHealth + healthTier * SPITTER_CONFIG.healthPerTier
+}
+
+export function getSpitterScoreValue(waveNumber: number) {
+  return Math.round(getEnemyScoreValue(waveNumber) * SPITTER_CONFIG.scoreMultiplier)
+}
+
+export function getShadeMaxHealth(waveNumber: number) {
+  const healthTier = Math.floor((waveNumber - 1) / ENEMY_CONFIG.healthTierEvery)
+
+  return SHADE_CONFIG.baseHealth + healthTier * SHADE_CONFIG.healthPerTier
+}
+
+export function getShadeScoreValue(waveNumber: number) {
+  return Math.round(getEnemyScoreValue(waveNumber) * SHADE_CONFIG.scoreMultiplier)
+}
+
+export function getBossMaxHealth(stageNumber: number) {
+  const bossKind = getBossKindForStage(stageNumber)
+  const bossConfig = BOSS_CONFIG[bossKind]
+
+  return bossConfig.baseHealth + stageNumber * bossConfig.healthPerStage
+}
+
+export function getBossScoreValue(stageNumber: number) {
+  const bossKind = getBossKindForStage(stageNumber)
+  const bossConfig = BOSS_CONFIG[bossKind]
+
+  return Math.round(getEnemyScoreValue(stageNumber) * bossConfig.scoreMultiplier)
+}
+
+export function getBossKindForStage(stageNumber: number): BossKind {
+  const rotationIndex =
+    Math.floor(stageNumber / STAGE_MAP_CONFIG.bossInterval - 1) % 3
+
+  if (rotationIndex === 1) {
+    return 'moonfang_alpha'
+  }
+
+  if (rotationIndex === 2) {
+    return 'crystal_wyrm'
+  }
+
+  return 'elder_treant'
+}
+
+export function getBatSpawnRatio(stageNumber: number) {
+  if (stageNumber <= 1 || isBossStage(stageNumber)) {
+    return 0
+  }
+
+  if (stageNumber <= 4) {
+    return 0.3
+  }
+
+  return 0.4
+}
+
+export function getNormalEnemySpawnWeights(stageNumber: number): Array<{
+  kind: NormalEnemyKind
+  weight: number
+}> {
+  if (stageNumber <= 3) {
+    return [{ kind: 'slime', weight: 1 }]
+  }
+
+  if (stageNumber <= 7) {
+    return [
+      { kind: 'slime', weight: 0.75 },
+      { kind: 'bat', weight: 0.25 },
+    ]
+  }
+
+  if (stageNumber <= 11) {
+    return [
+      { kind: 'slime', weight: 0.6 },
+      { kind: 'bat', weight: 0.25 },
+      { kind: 'brute', weight: 0.15 },
+    ]
+  }
+
+  if (stageNumber <= 15) {
+    return [
+      { kind: 'slime', weight: 0.5 },
+      { kind: 'bat', weight: 0.25 },
+      { kind: 'brute', weight: 0.15 },
+      { kind: 'spitter', weight: 0.1 },
+    ]
+  }
+
+  return [
+    { kind: 'slime', weight: 0.4 },
+    { kind: 'bat', weight: 0.25 },
+    { kind: 'brute', weight: 0.15 },
+    { kind: 'spitter', weight: 0.12 },
+    { kind: 'shade', weight: 0.08 },
+  ]
+}
+
+export function getStageBackdropId(stageNumber: number): StageBackdropId {
+  if (isBossStage(stageNumber)) {
+    return 'boss_rune_circle'
+  }
+
+  const cycleIndex = (Math.max(stageNumber, 1) - 1) % STAGE_MAP_CONFIG.bossInterval
+
+  if (cycleIndex === 1) {
+    return 'ruined_grove'
+  }
+
+  if (cycleIndex === 2) {
+    return 'moonlit_marsh'
+  }
+
+  if (cycleIndex === 3) {
+    return 'crystal_thicket'
+  }
+
+  return 'arcane_forest'
 }

@@ -4,7 +4,11 @@ import { createPlayer } from '../entities/player'
 import { createUpgradeLevels } from '../entities/upgrade'
 import { applyUpgrade } from '../systems/applyUpgrade'
 import { dropRunes } from '../systems/dropRunes'
-import { createRadialProjectileBurst, fireProjectiles } from '../systems/fireProjectiles'
+import {
+  createDirectedProjectileCone,
+  createRadialProjectileBurst,
+  fireProjectiles,
+} from '../systems/fireProjectiles'
 import { generateUpgradeChoices } from '../systems/generateUpgradeChoices'
 import { handleEnemyCollisions } from '../systems/handleEnemyCollisions'
 import { handleProjectileCollisions } from '../systems/handleProjectileCollisions'
@@ -31,6 +35,7 @@ import {
 import {
   FEEDBACK_CONFIG,
   MAX_FRAME_DELTA,
+  PLAYER_CONFIG,
   SPECIAL_POWER_CONFIG,
   getArenaBounds,
   getPlayerSpawnPosition,
@@ -50,6 +55,7 @@ function createInitialState(viewport: Viewport): GameState {
     elapsed: 0,
     phase: 'playing',
     score: 0,
+    stage: waveStart.wave.number,
     player: createPlayer(getPlayerSpawnPosition(viewport), selectedPlayerClass),
     enemies: waveStart.enemies,
     projectiles: [],
@@ -132,6 +138,10 @@ export class GameRuntime {
 
     if (this.state.phase === 'playing') {
       this.state.elapsed += deltaTime
+      this.state.player.damageCooldownRemaining = Math.max(
+        0,
+        this.state.player.damageCooldownRemaining - deltaTime,
+      )
       this.state.player.specialCooldownRemaining = Math.max(
         0,
         this.state.player.specialCooldownRemaining - deltaTime,
@@ -143,7 +153,20 @@ export class GameRuntime {
         deltaTime,
         arenaBounds,
       )
-      updateEnemies(this.state.enemies, this.state.player, deltaTime, arenaBounds)
+      const enemyUpdateState = updateEnemies(
+        this.state.enemies,
+        this.state.player,
+        deltaTime,
+        arenaBounds,
+        this.state.nextProjectileId,
+      )
+      this.state.projectiles.push(...enemyUpdateState.spawnedProjectiles)
+      this.state.nextProjectileId = enemyUpdateState.nextProjectileId
+
+      if (enemyUpdateState.bossAttackDamage > 0) {
+        this.applyPlayerDamage(enemyUpdateState.bossAttackDamage, 'impact')
+      }
+
       this.maybeUseSpecialPower(specialRequested, arenaBounds)
 
       const firedProjectiles = fireProjectiles(
@@ -159,11 +182,17 @@ export class GameRuntime {
         playSound('shoot')
       }
 
-      this.state.projectiles = updateProjectiles(
+      const projectileUpdateState = updateProjectiles(
         this.state.projectiles,
+        this.state.player,
         deltaTime,
         arenaBounds,
       )
+      this.state.projectiles = projectileUpdateState.projectiles
+
+      if (projectileUpdateState.playerDamage > 0) {
+        this.applyPlayerDamage(projectileUpdateState.playerDamage, 'projectile')
+      }
 
       const projectileCollisionState = handleProjectileCollisions(
         this.state.projectiles,
@@ -184,6 +213,12 @@ export class GameRuntime {
       this.state.runePickups.push(...runeDropState.runePickups)
       this.state.nextRunePickupId = runeDropState.nextRunePickupId
 
+      if (projectileCollisionState.defeatedEnemies.some((enemy) => enemy.isBoss)) {
+        this.state.projectiles = this.state.projectiles.filter(
+          (projectile) => projectile.owner !== 'boss',
+        )
+      }
+
       updateRunePickups(
         this.state.runePickups,
         this.state.player,
@@ -203,13 +238,17 @@ export class GameRuntime {
         playSound('rune')
       }
 
-      const damageTaken = handleEnemyCollisions(
+      const enemyCollisionState = handleEnemyCollisions(
         this.state.player,
         this.state.enemies,
         deltaTime,
       )
 
-      if (damageTaken > 0) {
+      if (enemyCollisionState.retaliationHitCount > 0) {
+        this.resolveDefeatedEnemies()
+      }
+
+      if (enemyCollisionState.damageTaken > 0) {
         playSound('playerHit')
       }
 
@@ -266,6 +305,7 @@ export class GameRuntime {
     }
 
     const waveStart = startWave(waveNumber, arenaBounds, this.state.nextEnemyId)
+    this.state.stage = waveNumber
     this.state.wave = waveStart.wave
     this.state.enemies = waveStart.enemies
     this.state.projectiles = []
@@ -299,7 +339,7 @@ export class GameRuntime {
 
     const player = this.state.player
 
-    if (player.specialCooldownRemaining > 0) {
+    if (!player.specialPowerId || player.specialCooldownRemaining > 0) {
       return
     }
 
@@ -328,24 +368,50 @@ export class GameRuntime {
           distance > 0
             ? { x: dx / distance, y: dy / distance }
             : { ...player.facingDirection }
+        const appliedKnockback =
+          knockback * enemy.knockbackReceivedMultiplier
 
         enemy.health -= damage
         enemy.hitFlashUntilMs = now + FEEDBACK_CONFIG.enemyHitFlashMs
         enemy.position.x = clamp(
-          enemy.position.x + direction.x * knockback,
+          enemy.position.x + direction.x * appliedKnockback,
           arenaBounds.left + enemy.radius,
           arenaBounds.right - enemy.radius,
         )
         enemy.position.y = clamp(
-          enemy.position.y + direction.y * knockback,
+          enemy.position.y + direction.y * appliedKnockback,
           arenaBounds.top + enemy.radius,
           arenaBounds.bottom - enemy.radius,
         )
-        enemy.velocity.x = direction.x * knockback * 4
-        enemy.velocity.y = direction.y * knockback * 4
+        enemy.velocity.x = direction.x * appliedKnockback * 4
+        enemy.velocity.y = direction.y * appliedKnockback * 4
       })
 
       this.resolveDefeatedEnemies()
+      return
+    }
+
+    if (player.specialPowerId === 'arrow_volley') {
+      const volley = createDirectedProjectileCone(
+        player,
+        this.state.enemies,
+        this.state.nextProjectileId,
+        {
+          projectileCount: specialConfig.projectileCount ?? 0,
+          damage: specialConfig.projectileDamage ?? player.projectileDamage,
+          speedMultiplier: specialConfig.projectileSpeedMultiplier ?? 1,
+          lifetimeMultiplier: specialConfig.projectileLifetimeMultiplier ?? 1,
+          spreadRadians: specialConfig.spreadRadians ?? 0,
+          projectileKind: 'arrow_volley',
+        },
+      )
+
+      this.state.projectiles.push(...volley.projectiles)
+      this.state.nextProjectileId = volley.nextProjectileId
+      return
+    }
+
+    if (player.specialPowerId === 'guardian_stand') {
       return
     }
 
@@ -382,9 +448,50 @@ export class GameRuntime {
       0,
     )
 
+    if (defeatedEnemies.some((enemy) => enemy.isBoss)) {
+      this.state.projectiles = this.state.projectiles.filter(
+        (projectile) => projectile.owner !== 'boss',
+      )
+    }
+
     const runeDropState = dropRunes(defeatedEnemies, this.state.nextRunePickupId)
     this.state.runePickups.push(...runeDropState.runePickups)
     this.state.nextRunePickupId = runeDropState.nextRunePickupId
+  }
+
+  private applyPlayerDamage(
+    damage: number,
+    damageType: 'impact' | 'projectile' = 'impact',
+  ) {
+    if (!this.state || damage <= 0) {
+      return
+    }
+
+    const player = this.state.player
+    const now = performance.now()
+
+    if (player.dashDurationRemaining > 0 || player.damageCooldownRemaining > 0) {
+      return
+    }
+
+    const guardianStandActive =
+      player.specialPowerId === 'guardian_stand' &&
+      player.specialEffectUntilMs !== undefined &&
+      player.specialEffectUntilMs > now
+    const projectileDamageMultiplier =
+      guardianStandActive && damageType === 'projectile'
+        ? SPECIAL_POWER_CONFIG.guardian_stand
+            .projectileDamageTakenMultiplierWhileActive ?? 1
+        : 1
+    const adjustedDamage = Math.max(
+      1,
+      Math.round(damage * projectileDamageMultiplier),
+    )
+
+    player.health = Math.max(0, player.health - adjustedDamage)
+    player.damageCooldownRemaining = PLAYER_CONFIG.damageCooldown
+    player.damageFlashUntilMs = now + FEEDBACK_CONFIG.playerDamageFlashMs
+    playSound('playerHit')
   }
 
   private maybeApplySelectedUpgrade(

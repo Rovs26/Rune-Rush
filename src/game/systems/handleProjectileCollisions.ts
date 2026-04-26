@@ -21,6 +21,11 @@ export function handleProjectileCollisions(
   let hitCount = 0
 
   projectiles.forEach((projectile) => {
+    if (projectile.owner !== 'player') {
+      survivingProjectiles.push(projectile)
+      return
+    }
+
     const targetEnemy = enemies.find((enemy) =>
       isProjectileTouchingEnemy(projectile, enemy),
     )

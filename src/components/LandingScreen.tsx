@@ -15,7 +15,7 @@ import type { PlayerSkin } from '../game/types/game'
 const howToPlayItems = [
   { label: 'Move', value: 'WASD or arrows' },
   { label: 'Dash', value: 'Space through danger' },
-  { label: 'Special', value: 'E for class power' },
+  { label: 'Special', value: 'E for class power when available' },
   { label: 'Loop', value: 'Clear waves, draft 1 upgrade' },
 ]
 
@@ -25,14 +25,34 @@ type LandingScreenProps = {
 
 function getClassSummary(playerClass: PlayerSkin) {
   const config = PLAYER_CLASS_CONFIG[playerClass]
-  const special = SPECIAL_POWER_CONFIG[config.specialPowerId]
+  const special = config.specialPowerId
+    ? SPECIAL_POWER_CONFIG[config.specialPowerId]
+    : null
 
   if (playerClass === 'mage') {
     return [
       `${config.maxHealth} health`,
       '+35% projectile damage',
       `${Math.round((config.magnetRadiusMultiplier - 1) * 100)}% wider rune pull`,
-      special.name,
+      special?.name ?? 'Special power pending',
+    ]
+  }
+
+  if (playerClass === 'ranger') {
+    return [
+      `${config.maxHealth} health`,
+      '+12% move speed',
+      'Fast fire rate, lower shot damage',
+      special?.name ?? 'Special power pending',
+    ]
+  }
+
+  if (playerClass === 'knight') {
+    return [
+      `${config.maxHealth} health`,
+      'Slow movement, steadier attack rhythm',
+      'Reduced contact damage taken',
+      special?.name ?? 'Special power pending',
     ]
   }
 
@@ -40,7 +60,7 @@ function getClassSummary(playerClass: PlayerSkin) {
     `${config.maxHealth} health`,
     'Balanced move and fire rhythm',
     `${Math.round((1 - config.dashCooldownMultiplier) * 100)}% shorter dash cooldown`,
-    special.name,
+    special?.name ?? 'Special power pending',
   ]
 }
 
@@ -175,7 +195,9 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
             <div className="mt-5 flex flex-wrap gap-2">
               <div className="rr-chip">{selectedClassConfig.label}</div>
               <div className="rr-chip">
-                {SPECIAL_POWER_CONFIG[selectedClassConfig.specialPowerId].name}
+                {selectedClassConfig.specialPowerId
+                  ? SPECIAL_POWER_CONFIG[selectedClassConfig.specialPowerId].name
+                  : 'Special pending'}
               </div>
             </div>
 
@@ -220,8 +242,8 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
               </p>
             </div>
 
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              {(['adventurer', 'mage'] as const).map((playerClass) => {
+            <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+              {(['adventurer', 'mage', 'ranger', 'knight'] as const).map((playerClass) => {
                 const classConfig = PLAYER_CLASS_CONFIG[playerClass]
                 const isActive = selectedClass === playerClass
 
@@ -240,7 +262,9 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
                         {classConfig.label}
                       </p>
                       <h3 className="mt-3 text-2xl text-white">
-                        {SPECIAL_POWER_CONFIG[classConfig.specialPowerId].name}
+                        {classConfig.specialPowerId
+                          ? SPECIAL_POWER_CONFIG[classConfig.specialPowerId].name
+                          : 'Special Pending'}
                       </h3>
                     </div>
 

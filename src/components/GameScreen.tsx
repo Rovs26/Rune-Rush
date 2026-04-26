@@ -5,7 +5,11 @@ import {
   setSelectedPlayerSkin,
 } from '../game/core/assets'
 import { getAudioMuted, setAudioMuted } from '../game/core/audio'
-import { PLAYER_CLASS_CONFIG, SPECIAL_POWER_CONFIG } from '../game/core/gameConfig'
+import {
+  PLAYER_CLASS_CONFIG,
+  SPECIAL_POWER_CONFIG,
+  STAGE_MAP_CONFIG,
+} from '../game/core/gameConfig'
 import {
   UPGRADE_LABELS,
   getGameUiSnapshot,
@@ -18,6 +22,14 @@ import { PlaceholderGameCanvas } from './PlaceholderGameCanvas'
 
 type GameScreenProps = {
   onExit: () => void
+}
+
+type StageMapNode = {
+  stage: number
+  label: string
+  isCurrent: boolean
+  isBoss: boolean
+  isCleared: boolean
 }
 
 const systemCards = [
@@ -62,6 +74,9 @@ function requestRestart() {
 
 function getClassTraitSummary(playerClass: PlayerSkin) {
   const config = PLAYER_CLASS_CONFIG[playerClass]
+  const specialName = config.specialPowerId
+    ? SPECIAL_POWER_CONFIG[config.specialPowerId].name
+    : 'Special power pending'
 
   if (playerClass === 'mage') {
     return {
@@ -69,8 +84,32 @@ function getClassTraitSummary(playerClass: PlayerSkin) {
       lines: [
         `${config.maxHealth} health`,
         `+35% projectile damage`,
-        SPECIAL_POWER_CONFIG[config.specialPowerId].name,
+        specialName,
         `${Math.round((config.magnetRadiusMultiplier - 1) * 100)}% wider rune pull`,
+      ],
+    }
+  }
+
+  if (playerClass === 'ranger') {
+    return {
+      title: config.label,
+      lines: [
+        `${config.maxHealth} health`,
+        '+12% move speed',
+        'Fast fire rate, lower shot damage',
+        specialName,
+      ],
+    }
+  }
+
+  if (playerClass === 'knight') {
+    return {
+      title: config.label,
+      lines: [
+        `${config.maxHealth} health`,
+        'Slow movement, steadier fire rate',
+        'Reduced contact damage taken',
+        specialName,
       ],
     }
   }
@@ -80,10 +119,77 @@ function getClassTraitSummary(playerClass: PlayerSkin) {
     lines: [
       `${config.maxHealth} health`,
       'Balanced attack cadence',
-      SPECIAL_POWER_CONFIG[config.specialPowerId].name,
+      specialName,
       `${Math.round((1 - config.dashCooldownMultiplier) * 100)}% shorter dash cooldown`,
     ],
   }
+}
+
+function getUpcomingBossStage(stage: number) {
+  if (stage % STAGE_MAP_CONFIG.bossInterval === 0) {
+    return stage + STAGE_MAP_CONFIG.bossInterval
+  }
+
+  return (
+    stage + (STAGE_MAP_CONFIG.bossInterval - (stage % STAGE_MAP_CONFIG.bossInterval))
+  )
+}
+
+function buildStageMap(currentStage: number): StageMapNode[] {
+  const safeStage = Math.max(1, currentStage)
+  const stageNumbers: number[] = []
+  const pushStage = (stage: number) => {
+    if (stage < 1 || stageNumbers.includes(stage)) {
+      return
+    }
+
+    stageNumbers.push(stage)
+  }
+
+  if (safeStage > 1) {
+    pushStage(safeStage - 1)
+  }
+
+  pushStage(safeStage)
+  pushStage(safeStage + 1)
+  pushStage(safeStage + 2)
+  pushStage(getUpcomingBossStage(safeStage))
+
+  let fillerStage = safeStage + 3
+  while (stageNumbers.length < STAGE_MAP_CONFIG.visibleNodes) {
+    pushStage(fillerStage)
+    fillerStage += 1
+  }
+
+  return stageNumbers
+    .sort((left, right) => left - right)
+    .slice(0, STAGE_MAP_CONFIG.visibleNodes)
+    .map((stage) => {
+    const isBoss = stage % STAGE_MAP_CONFIG.bossInterval === 0
+    const isCurrent = stage === safeStage
+    const isCleared = stage < safeStage
+    let label = 'Ahead'
+
+    if (isCurrent) {
+      label = isBoss ? 'Boss' : 'Current'
+    } else if (stage === safeStage - 1) {
+      label = 'Cleared'
+    } else if (stage === safeStage + 1) {
+      label = isBoss ? 'Next Boss' : 'Next'
+    } else if (stage === safeStage + 2) {
+      label = isBoss ? 'Boss' : 'Incoming'
+    } else if (isBoss) {
+      label = 'Boss'
+    }
+
+    return {
+      stage,
+      label,
+      isCurrent,
+      isBoss,
+      isCleared,
+    }
+    })
 }
 
 export function GameScreen({ onExit }: GameScreenProps) {
@@ -93,6 +199,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
   )
   const [isAudioMuted, setIsAudioMuted] = useState(() => getAudioMuted())
   const selectedClassSummary = getClassTraitSummary(selectedSkin)
+  const stageMapNodes = buildStageMap(gameUi.currentWave)
 
   useEffect(() => {
     preloadGameAssets()
@@ -164,8 +271,9 @@ export function GameScreen({ onExit }: GameScreenProps) {
               <h2 className="mt-2 text-2xl text-white">Canvas Combat Field</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-mist/72">
                 Keep the run moving with WASD or arrows, then use Space to dash
-                through danger, and press E for your class special. Use the
-                shell controls if you want to restart or step back to camp.
+                through danger, and press E for your class special when it is
+                available. Use the shell controls if you want to restart or
+                step back to camp.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -178,6 +286,54 @@ export function GameScreen({ onExit }: GameScreenProps) {
           </div>
 
           <div className="mt-4 relative">
+            <div className="mb-4 rounded-[24px] border border-white/10 bg-[#09131d] px-4 py-4 md:px-5">
+              <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+                <div>
+                  <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
+                    Stage Path
+                  </p>
+                  <p className="mt-2 text-sm leading-6 text-mist/72">
+                    Stage {gameUi.currentWave} is active. Every fifth stage is marked as a boss lane.
+                  </p>
+                </div>
+                <div className="rr-chip">5-node route view</div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-5 gap-3">
+                {stageMapNodes.map((node) => (
+                  <div
+                    key={node.stage}
+                    className="flex flex-col items-center gap-2 text-center"
+                  >
+                    <div
+                      className={[
+                        'flex h-12 w-12 items-center justify-center rounded-full border-2 text-sm font-semibold transition',
+                        node.isCurrent && node.isBoss
+                          ? 'border-gold bg-[#1d1a10] text-white shadow-[0_0_0_3px_rgba(231,199,107,0.16)]'
+                          : node.isCurrent
+                            ? 'border-rune bg-rune/14 text-white shadow-[0_0_0_3px_rgba(111,228,207,0.12)]'
+                          : node.isBoss
+                            ? 'border-gold bg-gold/10 text-gold'
+                            : node.isCleared
+                              ? 'border-white/10 bg-[#0a1118] text-mist/48'
+                              : 'border-white/12 bg-[#101821] text-white',
+                      ].join(' ')}
+                    >
+                      {node.stage}
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-mist/68">
+                        {node.label}
+                      </p>
+                      <p className="text-[11px] leading-4 text-mist/54">
+                        {node.isBoss ? 'Boss stage' : `Stage ${node.stage}`}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
             <div className="rounded-[30px] border border-white/10 bg-[#08121b] p-2 md:p-3">
               <PlaceholderGameCanvas />
             </div>
@@ -262,8 +418,8 @@ export function GameScreen({ onExit }: GameScreenProps) {
               <div className="rr-chip">Selected class</div>
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {(['adventurer', 'mage'] as const).map((skin) => {
+            <div className="mt-4 grid grid-cols-1 gap-3">
+              {(['adventurer', 'mage', 'ranger', 'knight'] as const).map((skin) => {
                 const isActive = selectedSkin === skin
                 const classConfig = PLAYER_CLASS_CONFIG[skin]
 
@@ -283,6 +439,10 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     <span className="text-sm leading-6 text-mist/76">
                       {skin === 'mage'
                         ? 'Arcane Nova, higher damage, wider rune pull'
+                        : skin === 'ranger'
+                          ? 'Arrow Volley, fast movement, rapid shots, lower damage'
+                        : skin === 'knight'
+                            ? 'Guardian Stand, high health, reduced contact damage'
                         : 'Rune Burst, balanced baseline, faster dash reset'}
                     </span>
                   </button>

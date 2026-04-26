@@ -9,9 +9,27 @@ export type Vector2 = {
   y: number
 }
 
-export type PlayerSkin = 'adventurer' | 'mage'
+export type PlayerSkin = 'adventurer' | 'mage' | 'ranger' | 'knight'
 export type PlayerClass = PlayerSkin
-export type SpecialPowerId = 'rune_burst' | 'arcane_nova'
+export type SpecialPowerId =
+  | 'rune_burst'
+  | 'arcane_nova'
+  | 'arrow_volley'
+  | 'guardian_stand'
+export type BossKind = 'elder_treant' | 'moonfang_alpha' | 'crystal_wyrm'
+export type NormalEnemyKind = 'slime' | 'bat' | 'brute' | 'spitter' | 'shade'
+export type EnemyKind =
+  | NormalEnemyKind
+  | BossKind
+export type StageBackdropId =
+  | 'arcane_forest'
+  | 'ruined_grove'
+  | 'moonlit_marsh'
+  | 'crystal_thicket'
+  | 'boss_rune_circle'
+export type BossAttackKind = 'root_slam' | 'thorn_shot'
+export type ShadePhase = 'normal' | 'warning' | 'dash' | 'recovery'
+export type ProjectileOwner = 'player' | 'enemy' | 'boss'
 
 export type BestRunRecord = {
   score: number
@@ -67,7 +85,7 @@ export type PlayerState = {
   dashCooldownRemaining: number
   dashDurationRemaining: number
   dashDirection: Vector2
-  specialPowerId: SpecialPowerId
+  specialPowerId: SpecialPowerId | null
   specialCooldown: number
   specialCooldownRemaining: number
   specialEffectUntilMs?: number
@@ -75,11 +93,15 @@ export type PlayerState = {
   autoFireCooldown: number
   projectileDamage: number
   runeMagnetRadius: number
+  contactDamageTakenMultiplier: number
   runePulseUntilMs?: number
 }
 
 export type EnemyState = {
   id: number
+  enemyKind: EnemyKind
+  isBoss: boolean
+  name: string
   position: Vector2
   velocity: Vector2
   radius: number
@@ -88,13 +110,36 @@ export type EnemyState = {
   health: number
   maxHealth: number
   scoreValue: number
+  bossAttackState: {
+    kind: BossAttackKind
+    windupRemaining: number
+  } | null
+  rootSlamCooldownRemaining: number
+  thornShotCooldownRemaining: number
+  spitterShootCooldownRemaining: number
+  spitterShootWindupRemaining: number
+  shadePhase: ShadePhase
+  shadePhaseTimeRemaining: number
+  shadeDashDirection: Vector2
+  rootSlamImpactUntilMs?: number
+  thornShotCastUntilMs?: number
+  spitterShootFlashUntilMs?: number
+  guardianRetaliationUntilMs?: number
   hitFlashUntilMs?: number
+  movementPhase: number
+  knockbackReceivedMultiplier: number
 }
 
-export type ProjectileKind = 'standard' | 'arcane_nova'
+export type ProjectileKind =
+  | 'standard'
+  | 'arcane_nova'
+  | 'arrow_volley'
+  | 'boss_thorn'
+  | 'spitter_spore'
 
 export type ProjectileState = {
   id: number
+  owner: ProjectileOwner
   position: Vector2
   velocity: Vector2
   radius: number
@@ -113,6 +158,7 @@ export type RunePickupState = {
 
 export type WaveState = {
   number: number
+  isBossStage: boolean
   duration: number
   timeRemaining: number
   enemyCount: number
@@ -122,6 +168,7 @@ export type GameState = {
   elapsed: number
   phase: GamePhase
   score: number
+  stage: number
   player: PlayerState
   enemies: EnemyState[]
   projectiles: ProjectileState[]

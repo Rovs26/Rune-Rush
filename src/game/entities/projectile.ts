@@ -1,5 +1,10 @@
 import { PROJECTILE_CONFIG } from '../core/gameConfig'
-import type { ProjectileKind, ProjectileState, Vector2 } from '../types/game'
+import type {
+  ProjectileKind,
+  ProjectileOwner,
+  ProjectileState,
+  Vector2,
+} from '../types/game'
 
 export const PROJECTILE_VISUALS = {
   fill: '#6fe4cf',
@@ -13,23 +18,28 @@ export function createProjectile(
   direction: Vector2,
   damage: number,
   options?: {
+    owner?: ProjectileOwner
     speedMultiplier?: number
     lifetimeMultiplier?: number
     projectileKind?: ProjectileKind
+    radiusMultiplier?: number
   },
 ): ProjectileState {
+  const owner = options?.owner ?? 'player'
   const speedMultiplier = options?.speedMultiplier ?? 1
   const lifetimeMultiplier = options?.lifetimeMultiplier ?? 1
   const projectileKind = options?.projectileKind ?? 'standard'
+  const radiusMultiplier = options?.radiusMultiplier ?? 1
 
   return {
     id,
+    owner,
     position: { ...position },
     velocity: {
       x: direction.x * PROJECTILE_CONFIG.speed * speedMultiplier,
       y: direction.y * PROJECTILE_CONFIG.speed * speedMultiplier,
     },
-    radius: PROJECTILE_CONFIG.radius,
+    radius: PROJECTILE_CONFIG.radius * radiusMultiplier,
     damage,
     lifetimeRemaining: PROJECTILE_CONFIG.lifetime * lifetimeMultiplier,
     projectileKind,

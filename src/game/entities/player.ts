@@ -17,7 +17,9 @@ export function createPlayer(
   playerClass: PlayerClass,
 ): PlayerState {
   const classConfig = PLAYER_CLASS_CONFIG[playerClass]
-  const specialConfig = SPECIAL_POWER_CONFIG[classConfig.specialPowerId]
+  const specialConfig = classConfig.specialPowerId
+    ? SPECIAL_POWER_CONFIG[classConfig.specialPowerId]
+    : null
 
   return {
     playerClass,
@@ -34,7 +36,7 @@ export function createPlayer(
     dashDurationRemaining: 0,
     dashDirection: { x: 0, y: -1 },
     specialPowerId: classConfig.specialPowerId,
-    specialCooldown: specialConfig.cooldown,
+    specialCooldown: specialConfig?.cooldown ?? 0,
     specialCooldownRemaining: 0,
     autoFireCooldownRemaining: 0,
     autoFireCooldown:
@@ -43,5 +45,6 @@ export function createPlayer(
       PLAYER_CONFIG.projectileDamage * classConfig.damageMultiplier,
     runeMagnetRadius:
       PLAYER_CONFIG.baseRuneMagnetRadius * classConfig.magnetRadiusMultiplier,
+    contactDamageTakenMultiplier: classConfig.contactDamageTakenMultiplier,
   }
 }

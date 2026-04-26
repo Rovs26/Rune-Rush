@@ -1,5 +1,5 @@
 import { ARENA_CONFIG, GAME_TITLE, RUNE_NODES, getArenaBounds } from '../core/gameConfig'
-import { getGameImage } from '../core/assets'
+import { getStageBackgroundImage } from '../core/assets'
 import type { GameState, Viewport } from '../types/game'
 
 function drawGrid(
@@ -60,7 +60,7 @@ export function renderArena(
   background.addColorStop(1, ARENA_CONFIG.floorBottom)
 
   const bounds = getArenaBounds(viewport)
-  const backgroundImage = getGameImage('background_forest_arena')
+  const backgroundImage = getStageBackgroundImage(state.stage)
 
   context.clearRect(0, 0, viewport.width, viewport.height)
 
@@ -68,7 +68,7 @@ export function renderArena(
     context.drawImage(backgroundImage, 0, 0, viewport.width, viewport.height)
 
     context.save()
-    context.fillStyle = 'rgba(3, 8, 17, 0.38)'
+    context.fillStyle = ARENA_CONFIG.imageOverlay
     context.fillRect(0, 0, viewport.width, viewport.height)
     context.restore()
   } else {

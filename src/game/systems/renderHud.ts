@@ -18,6 +18,10 @@ function getDashStatus(state: GameState) {
 }
 
 function getSpecialStatus(state: GameState) {
+  if (!state.player.specialPowerId) {
+    return 'Special Pending'
+  }
+
   const specialName = SPECIAL_POWER_CONFIG[state.player.specialPowerId].name
 
   if (state.player.specialCooldownRemaining > 0) {
@@ -25,6 +29,28 @@ function getSpecialStatus(state: GameState) {
   }
 
   return `${specialName} Ready`
+}
+
+function getActiveBoss(state: GameState) {
+  return state.enemies.find((enemy) => enemy.isBoss) ?? null
+}
+
+function getBossAttackStatus(state: GameState) {
+  const boss = getActiveBoss(state)
+
+  if (!boss) {
+    return null
+  }
+
+  if (boss.bossAttackState?.kind === 'root_slam') {
+    return `Root Slam ${boss.bossAttackState.windupRemaining.toFixed(1)}s`
+  }
+
+  if (boss.bossAttackState?.kind === 'thorn_shot') {
+    return `Thorn Shot ${boss.bossAttackState.windupRemaining.toFixed(1)}s`
+  }
+
+  return `Slam ${boss.rootSlamCooldownRemaining.toFixed(1)}s • Thorns ${boss.thornShotCooldownRemaining.toFixed(1)}s`
 }
 
 function drawStatCard(
@@ -98,12 +124,19 @@ function drawInfoStrip(
   width: number,
   state: GameState,
 ) {
+  const activeBoss = getActiveBoss(state)
+  const remainingLabel = state.wave.isBossStage
+    ? `Enemies Remaining ${state.enemies.length}`
+    : `Enemies Remaining ${state.enemies.length}/${state.wave.enemyCount}`
   const topEntries = [
     `Class ${PLAYER_CLASS_CONFIG[state.player.playerClass].label}`,
-    `Enemies ${state.enemies.length}`,
-    `Timer ${state.wave.timeRemaining.toFixed(1)}s`,
+    remainingLabel,
+    activeBoss
+      ? `${activeBoss.name} active`
+      : `Timer ${state.wave.timeRemaining.toFixed(1)}s`,
   ]
   const bottomEntries = [getDashStatus(state), getSpecialStatus(state)]
+  const bossStatus = getBossAttackStatus(state)
 
   context.save()
   context.fillStyle = 'rgba(4, 8, 18, 0.76)'
@@ -117,7 +150,66 @@ function drawInfoStrip(
   context.fillStyle = 'rgba(238, 245, 255, 0.82)'
   context.font = "600 13px 'Trebuchet MS', sans-serif"
   context.fillText(topEntries.join('   •   '), x + 14, y + 20)
-  context.fillText(bottomEntries.join('   •   '), x + 14, y + 40)
+  context.fillText(
+    bossStatus ? bossStatus : bottomEntries.join('   •   '),
+    x + 14,
+    y + 40,
+  )
+  context.restore()
+}
+
+function drawBossHealthBar(
+  context: CanvasRenderingContext2D,
+  viewport: Viewport,
+  state: GameState,
+  boss: NonNullable<ReturnType<typeof getActiveBoss>>,
+) {
+  const width = Math.min(380, viewport.width - 40)
+  const height = 48
+  const x = (viewport.width - width) / 2
+  const y = 20
+  const healthRatio = Math.max(0, boss.health) / boss.maxHealth
+
+  context.save()
+  context.fillStyle = 'rgba(6, 10, 20, 0.9)'
+  context.strokeStyle = 'rgba(231, 199, 107, 0.34)'
+  context.lineWidth = 1.5
+  context.beginPath()
+  context.roundRect(x, y, width, height, 18)
+  context.fill()
+  context.stroke()
+
+  context.fillStyle = 'rgba(231, 199, 107, 0.84)'
+  context.font = "700 12px 'Trebuchet MS', sans-serif"
+  context.textAlign = 'left'
+  context.fillText(`${boss.name.toUpperCase()}  •  STAGE ${state.stage}`, x + 16, y + 18)
+
+  context.fillStyle = 'rgba(255, 255, 255, 0.08)'
+  context.beginPath()
+  context.roundRect(x + 16, y + 26, width - 32, 10, 999)
+  context.fill()
+
+  context.fillStyle = '#b6d97f'
+  context.beginPath()
+  context.roundRect(x + 16, y + 26, (width - 32) * healthRatio, 10, 999)
+  context.fill()
+
+  context.fillStyle = ARENA_CONFIG.text
+  context.font = "600 13px 'Trebuchet MS', sans-serif"
+  context.textAlign = 'right'
+  context.fillText(
+    `${Math.ceil(boss.health)} / ${boss.maxHealth}`,
+    x + width - 16,
+    y + 19,
+  )
+  context.textAlign = 'left'
+  context.fillStyle = 'rgba(238, 245, 255, 0.72)'
+  context.font = "600 11px 'Trebuchet MS', sans-serif"
+  context.fillText(
+    getBossAttackStatus(state) ?? 'Boss active',
+    x + 16,
+    y + 42,
+  )
   context.restore()
 }
 
@@ -126,7 +218,8 @@ export function renderHud(
   viewport: Viewport,
   state: GameState,
 ) {
-  const top = 20
+  const activeBoss = getActiveBoss(state)
+  const top = activeBoss ? 78 : 20
   const cardHeight = 74
   const healthWidth = 168
   const statWidth = 118
@@ -134,6 +227,10 @@ export function renderHud(
   const stripGap = 10
   const totalWidth = healthWidth + statWidth * 3 + gap * 3
   const left = Math.max(20, viewport.width - totalWidth - 20)
+
+  if (activeBoss) {
+    drawBossHealthBar(context, viewport, state, activeBoss)
+  }
 
   drawHealthCard(context, left, top, healthWidth, cardHeight, state)
   drawStatCard(
@@ -151,8 +248,8 @@ export function renderHud(
     top,
     statWidth,
     cardHeight,
-    'Wave',
-    `${state.wave.number}`,
+    'Stage',
+    `${state.stage}`,
   )
   drawStatCard(
     context,
@@ -181,7 +278,7 @@ export function renderHud(
       viewport.height / 2 + 2,
     )
     context.fillText(
-      `Reached Wave ${state.wave.number}`,
+      `Reached Stage ${state.stage}`,
       viewport.width / 2,
       viewport.height / 2 + 32,
     )

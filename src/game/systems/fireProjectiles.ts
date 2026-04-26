@@ -147,3 +147,65 @@ export function createRadialProjectileBurst(
     nextProjectileId: nextProjectileId + options.projectileCount,
   }
 }
+
+export function createDirectedProjectileCone(
+  player: PlayerState,
+  enemies: EnemyState[],
+  nextProjectileId: number,
+  options: {
+    projectileCount: number
+    damage: number
+    speedMultiplier: number
+    lifetimeMultiplier: number
+    spreadRadians: number
+    projectileKind: ProjectileKind
+  },
+) {
+  const targetEnemy = getNearestEnemy(player, enemies)
+  const fallbackDirection = normalizeVector(player.facingDirection)
+  const baseDirection = targetEnemy
+    ? normalizeVector({
+        x: targetEnemy.position.x - player.position.x,
+        y: targetEnemy.position.y - player.position.y,
+      })
+    : fallbackDirection
+  const baseAngle = Math.atan2(baseDirection.y, baseDirection.x)
+  const spawnDistance = PLAYER_CONFIG.radius + PROJECTILE_CONFIG.spawnOffset * 0.82
+  const projectiles: ProjectileState[] = []
+
+  for (let index = 0; index < options.projectileCount; index += 1) {
+    const spreadOffset =
+      options.projectileCount <= 1
+        ? 0
+        : (index / (options.projectileCount - 1) - 0.5) * options.spreadRadians
+    const angle = baseAngle + spreadOffset
+    const direction = {
+      x: Math.cos(angle),
+      y: Math.sin(angle),
+    }
+    const spawnPosition = {
+      x: player.position.x + direction.x * spawnDistance,
+      y: player.position.y + direction.y * spawnDistance,
+    }
+
+    projectiles.push(
+      createProjectile(
+        nextProjectileId + index,
+        spawnPosition,
+        direction,
+        options.damage,
+        {
+          speedMultiplier: options.speedMultiplier,
+          lifetimeMultiplier: options.lifetimeMultiplier,
+          projectileKind: options.projectileKind,
+          radiusMultiplier: 0.92,
+        },
+      ),
+    )
+  }
+
+  return {
+    projectiles,
+    nextProjectileId: nextProjectileId + options.projectileCount,
+  }
+}

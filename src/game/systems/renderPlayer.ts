@@ -3,7 +3,7 @@ import {
   PLAYER_CONFIG,
   SPECIAL_POWER_CONFIG,
 } from '../core/gameConfig'
-import { getGameImage, getSelectedPlayerImageKey } from '../core/assets'
+import { getGameImage, getPlayerImageKey } from '../core/assets'
 import { PLAYER_VISUALS } from '../entities/player'
 import type { PlayerState, Vector2 } from '../types/game'
 
@@ -144,6 +144,10 @@ function drawSpecialPowerEffect(
   player: PlayerState,
   strength: number,
 ) {
+  if (!player.specialPowerId) {
+    return
+  }
+
   const specialConfig = SPECIAL_POWER_CONFIG[player.specialPowerId]
 
   if (player.specialPowerId === 'rune_burst') {
@@ -157,6 +161,97 @@ function drawSpecialPowerEffect(
     context.stroke()
     context.restore()
 
+    return
+  }
+
+  if (player.specialPowerId === 'arrow_volley') {
+    const facingMagnitude = Math.hypot(
+      player.facingDirection.x,
+      player.facingDirection.y,
+    )
+    const baseDirection =
+      facingMagnitude > 0
+        ? {
+            x: player.facingDirection.x / facingMagnitude,
+            y: player.facingDirection.y / facingMagnitude,
+          }
+        : { x: 0, y: -1 }
+    const baseAngle = Math.atan2(baseDirection.y, baseDirection.x)
+    const spread = specialConfig.spreadRadians ?? 0
+    const projectileCount = specialConfig.projectileCount ?? 5
+    const rayLength = player.radius * (1.8 + (1 - strength) * 2.1)
+
+    context.save()
+    context.strokeStyle = specialConfig.accentColor.replace(
+      '0.88',
+      `${0.18 + strength * 0.44}`,
+    )
+    context.lineWidth = 3
+    context.lineCap = 'round'
+
+    for (let index = 0; index < projectileCount; index += 1) {
+      const spreadOffset =
+        projectileCount <= 1
+          ? 0
+          : (index / (projectileCount - 1) - 0.5) * spread
+      const angle = baseAngle + spreadOffset
+      const inner = player.radius * 0.92
+      const outer = inner + rayLength
+
+      context.beginPath()
+      context.moveTo(
+        player.position.x + Math.cos(angle) * inner,
+        player.position.y + Math.sin(angle) * inner,
+      )
+      context.lineTo(
+        player.position.x + Math.cos(angle) * outer,
+        player.position.y + Math.sin(angle) * outer,
+      )
+      context.stroke()
+    }
+
+    context.restore()
+    return
+  }
+
+  if (player.specialPowerId === 'guardian_stand') {
+    const radius = player.radius * (1.55 + (1 - strength) * 0.18)
+    const innerRadius = player.radius * (1.18 + (1 - strength) * 0.08)
+
+    context.save()
+    context.strokeStyle = specialConfig.accentColor.replace(
+      '0.9',
+      `${0.22 + strength * 0.5}`,
+    )
+    context.lineWidth = 4
+    context.beginPath()
+    context.arc(player.position.x, player.position.y, radius, 0, Math.PI * 2)
+    context.stroke()
+    context.restore()
+
+    context.save()
+    context.fillStyle = `rgba(216, 229, 242, ${0.06 + strength * 0.14})`
+    context.beginPath()
+    context.arc(player.position.x, player.position.y, innerRadius, 0, Math.PI * 2)
+    context.fill()
+    context.restore()
+
+    context.save()
+    context.strokeStyle = `rgba(255, 255, 255, ${0.12 + strength * 0.28})`
+    context.lineWidth = 2
+    for (let index = 0; index < 3; index += 1) {
+      const startAngle = -Math.PI / 2 + index * ((Math.PI * 2) / 3)
+      context.beginPath()
+      context.arc(
+        player.position.x,
+        player.position.y,
+        radius + 4,
+        startAngle,
+        startAngle + Math.PI / 3,
+      )
+      context.stroke()
+    }
+    context.restore()
     return
   }
 
@@ -222,15 +317,17 @@ export function renderPlayer(
     player.runePulseUntilMs,
     FEEDBACK_CONFIG.runeCollectionPulseMs,
   )
-  const specialPulse = getFeedbackStrength(
-    now,
-    player.specialEffectUntilMs,
-    SPECIAL_POWER_CONFIG[player.specialPowerId].effectDurationMs,
-  )
+  const specialPulse = player.specialPowerId
+    ? getFeedbackStrength(
+        now,
+        player.specialEffectUntilMs,
+        SPECIAL_POWER_CONFIG[player.specialPowerId].effectDurationMs,
+      )
+    : 0
   const isDamaged = damageFlash > 0
   const fill = isDamaged ? '#f7ad59' : PLAYER_VISUALS.fill
   const core = isDamaged ? '#fff0d1' : PLAYER_VISUALS.core
-  const playerImage = getGameImage(getSelectedPlayerImageKey())
+  const playerImage = getGameImage(getPlayerImageKey(player.playerClass))
 
   if (dashStrength > 0) {
     drawDashEffect(context, player, { x: aimX, y: aimY }, dashStrength)

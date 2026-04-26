@@ -1,4 +1,8 @@
-import { FEEDBACK_CONFIG, PLAYER_CONFIG } from '../core/gameConfig'
+import {
+  FEEDBACK_CONFIG,
+  PLAYER_CONFIG,
+  SPECIAL_POWER_CONFIG,
+} from '../core/gameConfig'
 import type { EnemyState, PlayerState } from '../types/game'
 
 function isTouching(player: PlayerState, enemy: EnemyState) {
@@ -12,33 +16,73 @@ function isTouching(player: PlayerState, enemy: EnemyState) {
 export function handleEnemyCollisions(
   player: PlayerState,
   enemies: EnemyState[],
-  deltaTime: number,
+  _deltaTime: number,
 ) {
   const now = performance.now()
-
-  player.damageCooldownRemaining = Math.max(
-    0,
-    player.damageCooldownRemaining - deltaTime,
-  )
-
-  if (player.dashDurationRemaining > 0) {
-    return 0
-  }
-
   const touchingEnemies = enemies.filter((enemy) => isTouching(player, enemy))
 
-  if (touchingEnemies.length === 0 || player.damageCooldownRemaining > 0) {
-    return 0
+  if (touchingEnemies.length === 0) {
+    return {
+      damageTaken: 0,
+      retaliationHitCount: 0,
+    }
   }
 
-  const damage = Math.min(
+  const guardianStandConfig =
+    player.specialPowerId === 'guardian_stand'
+      ? SPECIAL_POWER_CONFIG.guardian_stand
+      : null
+  const guardianStandActive =
+    guardianStandConfig !== null &&
+    player.specialEffectUntilMs !== undefined &&
+    player.specialEffectUntilMs > now
+
+  let retaliationHitCount = 0
+
+  if (guardianStandActive) {
+    touchingEnemies.forEach((enemy) => {
+      if ((enemy.guardianRetaliationUntilMs ?? 0) > now) {
+        return
+      }
+
+      enemy.health = Math.max(
+        0,
+        enemy.health - (guardianStandConfig.retaliationDamage ?? 0),
+      )
+      enemy.hitFlashUntilMs = now + FEEDBACK_CONFIG.enemyHitFlashMs
+      enemy.guardianRetaliationUntilMs =
+        now + (guardianStandConfig.retaliationCooldownMs ?? 0)
+      retaliationHitCount += 1
+    })
+  }
+
+  if (player.dashDurationRemaining > 0 || player.damageCooldownRemaining > 0) {
+    return {
+      damageTaken: 0,
+      retaliationHitCount,
+    }
+  }
+
+  const baseDamage = Math.min(
     touchingEnemies[0].touchDamage + (touchingEnemies.length - 1) * 2,
     18,
+  )
+  const totalDamageMultiplier =
+    player.contactDamageTakenMultiplier *
+    (guardianStandActive
+      ? guardianStandConfig?.contactDamageTakenMultiplierWhileActive ?? 1
+      : 1)
+  const damage = Math.max(
+    1,
+    Math.round(baseDamage * totalDamageMultiplier),
   )
 
   player.health = Math.max(0, player.health - damage)
   player.damageCooldownRemaining = PLAYER_CONFIG.damageCooldown
   player.damageFlashUntilMs = now + FEEDBACK_CONFIG.playerDamageFlashMs
 
-  return damage
+  return {
+    damageTaken: damage,
+    retaliationHitCount,
+  }
 }
