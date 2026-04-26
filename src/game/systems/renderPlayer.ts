@@ -1,7 +1,11 @@
-import { FEEDBACK_CONFIG } from '../core/gameConfig'
+import {
+  FEEDBACK_CONFIG,
+  PLAYER_CONFIG,
+  SPECIAL_POWER_CONFIG,
+} from '../core/gameConfig'
 import { getGameImage, getSelectedPlayerImageKey } from '../core/assets'
 import { PLAYER_VISUALS } from '../entities/player'
-import type { PlayerState } from '../types/game'
+import type { PlayerState, Vector2 } from '../types/game'
 
 function getFeedbackStrength(
   now: number,
@@ -17,22 +21,23 @@ function getFeedbackStrength(
 
 function drawClippedPlayerSprite(
   context: CanvasRenderingContext2D,
-  player: PlayerState,
+  position: Vector2,
+  radius: number,
   sprite: HTMLImageElement,
   alpha: number,
 ) {
-  const clipRadius = player.radius * 0.92
-  const drawSize = player.radius * 2.18
+  const clipRadius = radius * 0.92
+  const drawSize = radius * 2.18
 
   context.save()
   context.globalAlpha = alpha
   context.beginPath()
-  context.arc(player.position.x, player.position.y, clipRadius, 0, Math.PI * 2)
+  context.arc(position.x, position.y, clipRadius, 0, Math.PI * 2)
   context.clip()
   context.drawImage(
     sprite,
-    player.position.x - drawSize / 2,
-    player.position.y - drawSize / 2,
+    position.x - drawSize / 2,
+    position.y - drawSize / 2,
     drawSize,
     drawSize,
   )
@@ -94,14 +99,119 @@ function drawRuneCollectionPulse(
   context.restore()
 }
 
+function drawDashEffect(
+  context: CanvasRenderingContext2D,
+  player: PlayerState,
+  direction: Vector2,
+  strength: number,
+) {
+  const trailDistance = player.radius * (1.25 + strength * 1.2)
+  const trailPosition = {
+    x: player.position.x - direction.x * trailDistance,
+    y: player.position.y - direction.y * trailDistance,
+  }
+
+  context.save()
+  context.fillStyle = `rgba(111, 228, 207, ${0.08 + strength * 0.2})`
+  context.beginPath()
+  context.arc(
+    trailPosition.x,
+    trailPosition.y,
+    player.radius * (0.76 + strength * 0.2),
+    0,
+    Math.PI * 2,
+  )
+  context.fill()
+  context.restore()
+
+  context.save()
+  context.strokeStyle = `rgba(111, 228, 207, ${0.24 + strength * 0.4})`
+  context.lineWidth = 3
+  context.beginPath()
+  context.arc(
+    player.position.x,
+    player.position.y,
+    player.radius * (1.08 + (1 - strength) * 0.44),
+    0,
+    Math.PI * 2,
+  )
+  context.stroke()
+  context.restore()
+}
+
+function drawSpecialPowerEffect(
+  context: CanvasRenderingContext2D,
+  player: PlayerState,
+  strength: number,
+) {
+  const specialConfig = SPECIAL_POWER_CONFIG[player.specialPowerId]
+
+  if (player.specialPowerId === 'rune_burst') {
+    const radius = (specialConfig.radius ?? player.radius * 4) * (0.22 + (1 - strength) * 0.78)
+
+    context.save()
+    context.strokeStyle = specialConfig.accentColor.replace('0.88', `${0.16 + strength * 0.48}`)
+    context.lineWidth = 4
+    context.beginPath()
+    context.arc(player.position.x, player.position.y, radius, 0, Math.PI * 2)
+    context.stroke()
+    context.restore()
+
+    return
+  }
+
+  const rayLength = player.radius * (1.8 + (1 - strength) * 2.1)
+  const rayCount = 8
+
+  context.save()
+  context.strokeStyle = specialConfig.accentColor.replace('0.9', `${0.18 + strength * 0.48}`)
+  context.lineWidth = 3
+
+  for (let index = 0; index < rayCount; index += 1) {
+    const angle = (index / rayCount) * Math.PI * 2
+    const inner = player.radius * 0.9
+    const outer = inner + rayLength
+    context.beginPath()
+    context.moveTo(
+      player.position.x + Math.cos(angle) * inner,
+      player.position.y + Math.sin(angle) * inner,
+    )
+    context.lineTo(
+      player.position.x + Math.cos(angle) * outer,
+      player.position.y + Math.sin(angle) * outer,
+    )
+    context.stroke()
+  }
+
+  context.restore()
+}
+
 export function renderPlayer(
   context: CanvasRenderingContext2D,
   player: PlayerState,
 ) {
   const now = performance.now()
   const speed = Math.hypot(player.velocity.x, player.velocity.y)
-  const aimX = speed > 0 ? player.velocity.x / speed : 0
-  const aimY = speed > 0 ? player.velocity.y / speed : -1
+  const facingMagnitude = Math.hypot(
+    player.facingDirection.x,
+    player.facingDirection.y,
+  )
+  const aimX =
+    speed > 0
+      ? player.velocity.x / speed
+      : facingMagnitude > 0
+        ? player.facingDirection.x / facingMagnitude
+        : 0
+  const aimY =
+    speed > 0
+      ? player.velocity.y / speed
+      : facingMagnitude > 0
+        ? player.facingDirection.y / facingMagnitude
+        : -1
+  const dashStrength =
+    player.dashDurationRemaining > 0
+      ? player.dashDurationRemaining / PLAYER_CONFIG.dashDuration
+      : 0
   const damageFlash = getFeedbackStrength(
     now,
     player.damageFlashUntilMs,
@@ -112,10 +222,23 @@ export function renderPlayer(
     player.runePulseUntilMs,
     FEEDBACK_CONFIG.runeCollectionPulseMs,
   )
+  const specialPulse = getFeedbackStrength(
+    now,
+    player.specialEffectUntilMs,
+    SPECIAL_POWER_CONFIG[player.specialPowerId].effectDurationMs,
+  )
   const isDamaged = damageFlash > 0
   const fill = isDamaged ? '#f7ad59' : PLAYER_VISUALS.fill
   const core = isDamaged ? '#fff0d1' : PLAYER_VISUALS.core
   const playerImage = getGameImage(getSelectedPlayerImageKey())
+
+  if (dashStrength > 0) {
+    drawDashEffect(context, player, { x: aimX, y: aimY }, dashStrength)
+  }
+
+  if (specialPulse > 0) {
+    drawSpecialPowerEffect(context, player, specialPulse)
+  }
 
   if (playerImage) {
     context.save()
@@ -146,9 +269,14 @@ export function renderPlayer(
 
     drawClippedPlayerSprite(
       context,
-      player,
+      player.position,
+      player.radius,
       playerImage,
-      damageFlash > 0 ? 0.84 + damageFlash * 0.12 : 1,
+      dashStrength > 0
+        ? 0.72 + dashStrength * 0.18
+        : damageFlash > 0
+          ? 0.84 + damageFlash * 0.12
+          : 1,
     )
 
     if (damageFlash > 0) {

@@ -2,13 +2,13 @@
 
 ## Active Issues
 
-- `npm install --no-package-lock` reported 2 moderate vulnerabilities in the dependency tree; not investigated in this scaffold pass
-- Browser gameplay was not visually inspected in an interactive browser from this terminal session, so enemy behavior, damage pacing, wave progression, and game-over flow are verified by build/dev startup and source review rather than direct click-through evidence
-- Tooling note: the provided session cwd did not match the real repo location; `/Users/rovs/Documents/New project` was symlinked to `/Users/rovs/Documents/rune-rush` so patch-based edits could target the project
+- Full manual browser testing is still incomplete in the current recorded verification trail
+- `npm install` previously reported 2 moderate dependency vulnerabilities; no fix has been recorded
+- Generated player and slime images originally had non-transparent rectangular backgrounds; current rendering masks them in canvas instead of fixing the source files
+- Gameplay balance is still provisional
 
 ## Watch Items
 
-- Tailwind v4 and v3 setup differences can cause config mismatches if dependency versions drift
-- Waves advance on a timer rather than actual enemy defeat because combat is not implemented yet
-- Score currently increases on wave completion rather than enemy kills
-- HUD layout is tuned primarily for desktop-sized canvases and only lightly clamped for narrower widths
+- Wave pacing, enemy speed scaling, projectile cadence, and upgrade values may need tuning after hands-on playtesting
+- Sprite masking is a presentational workaround and may still crop edge details differently across assets
+- Deployment flow is not documented or validated yet

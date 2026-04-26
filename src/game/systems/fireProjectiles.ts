@@ -1,6 +1,12 @@
 import { PLAYER_CONFIG, PROJECTILE_CONFIG } from '../core/gameConfig'
 import { createProjectile } from '../entities/projectile'
-import type { EnemyState, PlayerState, ProjectileState, Vector2 } from '../types/game'
+import type {
+  EnemyState,
+  PlayerState,
+  ProjectileKind,
+  ProjectileState,
+  Vector2,
+} from '../types/game'
 
 function getNearestEnemy(
   player: PlayerState,
@@ -86,8 +92,55 @@ export function fireProjectiles(
         spawnPosition,
         direction,
         player.projectileDamage,
+        { projectileKind: 'standard' },
       ),
     ] as ProjectileState[],
     nextProjectileId: nextProjectileId + 1,
+  }
+}
+
+export function createRadialProjectileBurst(
+  player: PlayerState,
+  nextProjectileId: number,
+  options: {
+    projectileCount: number
+    damage: number
+    speedMultiplier: number
+    lifetimeMultiplier: number
+    projectileKind: ProjectileKind
+  },
+) {
+  const spawnDistance = PLAYER_CONFIG.radius + PROJECTILE_CONFIG.spawnOffset * 0.58
+  const projectiles: ProjectileState[] = []
+
+  for (let index = 0; index < options.projectileCount; index += 1) {
+    const angle = (index / options.projectileCount) * Math.PI * 2
+    const direction = {
+      x: Math.cos(angle),
+      y: Math.sin(angle),
+    }
+    const spawnPosition = {
+      x: player.position.x + direction.x * spawnDistance,
+      y: player.position.y + direction.y * spawnDistance,
+    }
+
+    projectiles.push(
+      createProjectile(
+        nextProjectileId + index,
+        spawnPosition,
+        direction,
+        options.damage,
+        {
+          speedMultiplier: options.speedMultiplier,
+          lifetimeMultiplier: options.lifetimeMultiplier,
+          projectileKind: options.projectileKind,
+        },
+      ),
+    )
+  }
+
+  return {
+    projectiles,
+    nextProjectileId: nextProjectileId + options.projectileCount,
   }
 }

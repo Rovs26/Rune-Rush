@@ -4,6 +4,7 @@ import {
   preloadGameAssets,
   setSelectedPlayerSkin,
 } from '../game/core/assets'
+import { PLAYER_CLASS_CONFIG, SPECIAL_POWER_CONFIG } from '../game/core/gameConfig'
 import {
   UPGRADE_LABELS,
   getGameUiSnapshot,
@@ -58,11 +59,38 @@ function requestRestart() {
   )
 }
 
+function getClassTraitSummary(playerClass: PlayerSkin) {
+  const config = PLAYER_CLASS_CONFIG[playerClass]
+
+  if (playerClass === 'mage') {
+    return {
+      title: config.label,
+      lines: [
+        `${config.maxHealth} health`,
+        `+35% projectile damage`,
+        SPECIAL_POWER_CONFIG[config.specialPowerId].name,
+        `${Math.round((config.magnetRadiusMultiplier - 1) * 100)}% wider rune pull`,
+      ],
+    }
+  }
+
+  return {
+    title: config.label,
+    lines: [
+      `${config.maxHealth} health`,
+      'Balanced attack cadence',
+      SPECIAL_POWER_CONFIG[config.specialPowerId].name,
+      `${Math.round((1 - config.dashCooldownMultiplier) * 100)}% shorter dash cooldown`,
+    ],
+  }
+}
+
 export function GameScreen({ onExit }: GameScreenProps) {
   const [gameUi, setGameUi] = useState<GameUiSnapshot>(() => getGameUiSnapshot())
   const [selectedSkin, setSelectedSkinState] = useState<PlayerSkin>(() =>
     getSelectedPlayerSkin(),
   )
+  const selectedClassSummary = getClassTraitSummary(selectedSkin)
 
   useEffect(() => {
     preloadGameAssets()
@@ -83,7 +111,7 @@ export function GameScreen({ onExit }: GameScreenProps) {
                 Forest Arena Run
               </h1>
               <p className="mt-2 max-w-3xl text-sm leading-6 text-mist/72 md:text-base">
-                Move, kite, collect, and draft. Escape pauses. R restarts. Clear
+                Move, dash, collect, and draft. Escape pauses. R restarts. Clear
                 waves to keep the build rolling.
               </p>
             </div>
@@ -122,13 +150,16 @@ export function GameScreen({ onExit }: GameScreenProps) {
               </p>
               <h2 className="mt-2 text-2xl text-white">Canvas Combat Field</h2>
               <p className="mt-2 max-w-2xl text-sm leading-6 text-mist/72">
-                Keep the run moving with WASD or arrows. Use the shell controls
-                if you want to restart or step back to camp.
+                Keep the run moving with WASD or arrows, then use Space to dash
+                through danger, and press E for your class special. Use the
+                shell controls if you want to restart or step back to camp.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
               <div className="rr-chip">WASD</div>
               <div className="rr-chip">Arrow keys</div>
+              <div className="rr-chip">Space dash</div>
+              <div className="rr-chip">E special</div>
               <div className="rr-chip">Esc pause</div>
             </div>
           </div>
@@ -209,18 +240,19 @@ export function GameScreen({ onExit }: GameScreenProps) {
             <div className="flex items-center justify-between gap-4">
               <div>
                 <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
-                  Skin
+                  Class
                 </p>
                 <p className="mt-2 text-sm leading-6 text-mist/72">
-                  Active only for this session.
+                  Applies on next run start or restart.
                 </p>
               </div>
-              <div className="rr-chip">Current look</div>
+              <div className="rr-chip">Selected class</div>
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-3">
               {(['adventurer', 'mage'] as const).map((skin) => {
                 const isActive = selectedSkin === skin
+                const classConfig = PLAYER_CLASS_CONFIG[skin]
 
                 return (
                   <button
@@ -233,14 +265,30 @@ export function GameScreen({ onExit }: GameScreenProps) {
                     className={`rr-toggle ${isActive ? 'rr-toggle-active' : ''}`}
                   >
                     <span className="text-xs uppercase tracking-[0.28em] text-rune/78">
-                      {skin === 'mage' ? 'Mage' : 'Adventurer'}
+                      {classConfig.label}
                     </span>
                     <span className="text-sm leading-6 text-mist/76">
-                      {skin === 'mage' ? 'Ranged scholar look' : 'Frontier runner look'}
+                      {skin === 'mage'
+                        ? 'Arcane Nova, higher damage, wider rune pull'
+                        : 'Rune Burst, balanced baseline, faster dash reset'}
                     </span>
                   </button>
                 )
               })}
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div className="rr-metric">
+                <span className="text-sm text-mist/72">Active baseline</span>
+                <span className="font-semibold text-white">
+                  {selectedClassSummary.title}
+                </span>
+              </div>
+              {selectedClassSummary.lines.map((line) => (
+                <div key={line} className="rr-metric">
+                  <span className="text-sm leading-6 text-mist/72">{line}</span>
+                </div>
+              ))}
             </div>
           </article>
 
@@ -302,6 +350,14 @@ export function GameScreen({ onExit }: GameScreenProps) {
               <div className="rr-metric">
                 <span>Pause</span>
                 <span className="font-semibold text-white">Escape</span>
+              </div>
+              <div className="rr-metric">
+                <span>Dash</span>
+                <span className="font-semibold text-white">Space</span>
+              </div>
+              <div className="rr-metric">
+                <span>Special</span>
+                <span className="font-semibold text-white">E</span>
               </div>
               <div className="rr-metric">
                 <span>Restart</span>

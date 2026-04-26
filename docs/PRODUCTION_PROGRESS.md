@@ -2,41 +2,47 @@
 
 ## Status
 
-- Phase: Enemy waves and game over loop
-- State: Completed
+- Phase: Playable combat prototype with dash mobility
+- State: Completed for the current slice
 
 ## Completed
 
-- Repository initialized
-- Documentation baseline created
-- Vite + React + TypeScript scaffold created
-- Tailwind CSS wired into the app shell
-- Landing screen implemented with Start Game flow
-- Real Canvas gameplay loop implemented
-- Keyboard input handling added for WASD and arrow keys
-- Delta-time player movement added
-- Arena bounds clamping added
-- Update and render responsibilities split into dedicated systems
-- HUD values added for health, score, and wave
-- Pause handling added with Escape
-- Enemy entity and enemy spawn system added
-- Timer-driven wave progression added
-- Enemy chase and anti-stacking separation added
-- Player collision damage with cooldown added
-- Game over and in-canvas restart flow added
-- Score is now tied to completed waves
-- `.gitignore` added for generated artifacts
-- Initial `src/game` structure upgraded into a playable prototype runtime
-- `npm install --no-package-lock` completed successfully
-- `npm run build` completed successfully
-- `npm run dev -- --host 127.0.0.1 --port 4173` started successfully
+- Vite + React + TypeScript scaffold
+- Tailwind CSS app shell
+- Landing screen and game screen flow
+- Canvas runtime with `requestAnimationFrame`
+- Keyboard movement with WASD and arrow keys
+- Arena bounds clamping
+- Enemy spawning and wave progression
+- Auto attack targeting and projectile firing
+- Enemy health, deaths, and kill-based score
+- Rune drops, rune collection, and magnet effect
+- Between-wave upgrade choices with 3 unique options
+- Session-only skin selector
+- Generated background, player, and slime asset integration
+- Shape fallback rendering when images are unavailable
+- Canvas masking for sprites with non-transparent image backgrounds
+- Lightweight hit flash and pickup feedback effects
+- Dash / tumble movement on `Space`
+- Dash cooldown, active duration, last-faced fallback direction, arena clamping, and dash invulnerability
+- Dash readiness / cooldown readout in the HUD
+- Game shell copy now reflects dash controls
 
-## In Progress
+## Verified
 
-- None
+- `npm run build` passes
+- Earlier smoke verification recorded successful `npm run dev -- --host 127.0.0.1 --port 4173`
+- Recovery pass on 2026-04-26 reran `git status` and `npm run build` successfully
+
+## Not Yet Verified
+
+- Full manual browser playtest checklist is still incomplete in the recorded docs
+- Dash behavior has not been documented as manually browser-tested in the current record
 
 ## Next
 
-- Add combat and auto-attack systems
-- Add a way to clear enemies through gameplay instead of timer-only wave resets
-- Add rune pickups, upgrade selection, and progression rewards
+- Class-based Adventurer / Mage stat baselines
+- Manual playtest and tuning pass
+- Sound effects
+- True transparent asset cleanup
+- Deployment

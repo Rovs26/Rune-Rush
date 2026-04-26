@@ -1,35 +1,32 @@
 # Agent Handoff
 
-## Current Assignment
+## Current Assignment State
 
-Implement enemy spawning, wave progression, contact damage, and a game-over loop on top of the core movement runtime.
+Recovery pass completed after prior usage-limit interruption. Current state was verified with `git status` and a fresh successful `npm run build`. No code changes were made in this pass.
 
-## Working Rules
+## Current Prototype State
 
-- Update production progress before stopping
-- Update known issues when anything is uncertain or fails
-- Do not commit unless explicitly asked
+- The game is playable from landing screen to game over
+- Movement, enemy chasing, auto-fire, projectiles, enemy deaths, score, runes, upgrades, skins, dash/tumble, and feedback effects are all present
+- React handles shell UI, upgrade selection UI, and skin selection
+- Canvas handles arena rendering, runtime updates, HUD, and gameplay feedback
+- Dash is on `Space`, uses current movement direction or last faced direction, respects arena bounds, has cooldown, and grants invulnerability during the active dash window
+- HUD now shows dash readiness / cooldown state
+- The selector in the side panel is still a skin selector only; class-based Adventurer/Mage stat differences are not implemented yet
 
-## Current State
+## Known Operator Notes
 
-- Scaffold is in place with Vite, React, TypeScript, Tailwind CSS, and a playable canvas prototype
-- Landing screen includes the Rune Rush title and Start Game button
-- Starting the app swaps to an arena screen with keyboard-controlled movement and enemy waves
-- `src/game` now contains a `GameRuntime`, keyboard input handling, player/enemy updates, collision handling, wave control, and dedicated render systems
-- WASD and arrow keys both move the player
-- Player motion is delta-time based and clamped to arena bounds
-- Enemies spawn near arena edges, chase the player, and separate slightly to avoid perfect overlap
-- Health, score, wave, enemy count, and wave timer render in the in-canvas HUD
-- Touching enemies applies cooldown-based damage rather than frame-perfect melt
-- Escape toggles pause, death triggers Game Over, `R` or `Enter` restarts, and the existing Return to Camp button still exits to menu
-- Build and dev-start verification have been run successfully
+- Manual browser testing is still not fully completed in the documented record
+- `npm install` previously reported 2 moderate dependency vulnerabilities and no remediation has been recorded
+- Generated player and slime images originally had visible non-transparent backgrounds; the current fix is canvas masking, not source asset cleanup
+- Balance is still provisional across fire rate, enemy pressure, rune drop feel, and upgrade pacing
+- `git status` currently shows uncommitted source, docs, and asset-file changes in the worktree; do not assume the tree is clean
+- Additional untracked art files exist under `public/assets/`, but the live prototype still uses the current adventurer, mage, slime, and forest arena asset paths
 
-## Next Operator Notes
+## Recommended Next Tasks
 
-- Keep the next pass focused on gameplay systems, not polish-only changes
-- Recommended next slice: combat, enemy defeat, and non-timer wave completion
-- Waves currently advance on a timer because no player attack or enemy death loop exists yet
-- Score currently increments on completed waves rather than kills
-- Be aware that `npm install` reported 2 moderate vulnerabilities and they were not remediated in this scaffold pass
-- Browser-level visual inspection was not performed inside this terminal environment; runtime flow was validated through build/dev startup and source review
-- Tooling note: the actual repo is at `/Users/rovs/Documents/rune-rush`; `/Users/rovs/Documents/New project` is a symlink created to align with the session's stale cwd
+1. Finish class-based Adventurer and Mage stat baselines on top of the current selector
+2. Run a full manual playtest and tune feel/balance, including dash feel
+3. Add sound effects
+4. Replace masked sprite workaround with truly transparent cleaned assets
+5. Prepare a deployment target and production smoke checklist

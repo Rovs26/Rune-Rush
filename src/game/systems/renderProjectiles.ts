@@ -14,11 +14,21 @@ export function renderProjectiles(
     const shimmer = (Math.sin(now * 18 + projectile.id * 0.7) + 1) / 2
     const glowRadius = projectile.radius * (2.55 + shimmer * 0.35)
     const coreRadius = projectile.radius * (0.96 + shimmer * 0.18)
+    const isArcaneNova = projectile.projectileKind === 'arcane_nova'
+    const glowColor = isArcaneNova
+      ? 'rgba(192, 214, 255, 0.42)'
+      : PROJECTILE_VISUALS.glow
+    const fillColor = isArcaneNova ? '#bed6ff' : PROJECTILE_VISUALS.fill
+    const coreColor = isArcaneNova ? '#f5fbff' : PROJECTILE_VISUALS.core
+    const strokeColor = isArcaneNova ? '#d8e5ff' : '#fff6cf'
+    const trailColor = isArcaneNova
+      ? `rgba(216, 229, 255, ${0.58 + shimmer * 0.26})`
+      : `rgba(216, 229, 242, ${0.56 + shimmer * 0.24})`
 
     context.save()
-    context.fillStyle = PROJECTILE_VISUALS.glow
+    context.fillStyle = glowColor
     context.shadowBlur = 16
-    context.shadowColor = PROJECTILE_VISUALS.glow
+    context.shadowColor = glowColor
     context.beginPath()
     context.arc(
       projectile.position.x,
@@ -31,7 +41,7 @@ export function renderProjectiles(
     context.restore()
 
     context.save()
-    context.strokeStyle = `rgba(216, 229, 242, ${0.56 + shimmer * 0.24})`
+    context.strokeStyle = trailColor
     context.lineWidth = 2 + shimmer * 0.25
     context.lineCap = 'round'
     context.beginPath()
@@ -44,8 +54,8 @@ export function renderProjectiles(
     context.restore()
 
     context.save()
-    context.fillStyle = PROJECTILE_VISUALS.fill
-    context.strokeStyle = '#fff6cf'
+    context.fillStyle = fillColor
+    context.strokeStyle = strokeColor
     context.lineWidth = 1.5
     context.beginPath()
     context.arc(
@@ -60,7 +70,7 @@ export function renderProjectiles(
     context.restore()
 
     context.save()
-    context.fillStyle = PROJECTILE_VISUALS.core
+    context.fillStyle = coreColor
     context.beginPath()
     context.arc(
       projectile.position.x,

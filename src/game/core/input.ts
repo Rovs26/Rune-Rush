@@ -15,6 +15,8 @@ export class KeyboardInput {
   private readonly pressedKeys = new Set<string>()
   private pauseQueued = false
   private restartQueued = false
+  private dashQueued = false
+  private specialQueued = false
 
   constructor(private readonly target: Window) {}
 
@@ -31,6 +33,8 @@ export class KeyboardInput {
     this.pressedKeys.clear()
     this.pauseQueued = false
     this.restartQueued = false
+    this.dashQueued = false
+    this.specialQueued = false
   }
 
   getMovementVector(): Vector2 {
@@ -63,12 +67,32 @@ export class KeyboardInput {
     return isQueued
   }
 
+  consumeDash() {
+    const isQueued = this.dashQueued
+    this.dashQueued = false
+    return isQueued
+  }
+
+  consumeSpecial() {
+    const isQueued = this.specialQueued
+    this.specialQueued = false
+    return isQueued
+  }
+
   private isAnyPressed(codes: string[]) {
     return codes.some((code) => this.pressedKeys.has(code))
   }
 
   private onKeyDown = (event: KeyboardEvent) => {
     if (MOVEMENT_KEYS.has(event.code)) {
+      event.preventDefault()
+    }
+
+    if (event.code === 'Space') {
+      event.preventDefault()
+    }
+
+    if (event.code === 'KeyE') {
       event.preventDefault()
     }
 
@@ -80,6 +104,14 @@ export class KeyboardInput {
       this.restartQueued = true
     }
 
+    if (event.code === 'Space' && !event.repeat) {
+      this.dashQueued = true
+    }
+
+    if (event.code === 'KeyE' && !event.repeat) {
+      this.specialQueued = true
+    }
+
     this.pressedKeys.add(event.code)
   }
 
@@ -88,10 +120,20 @@ export class KeyboardInput {
       event.preventDefault()
     }
 
+    if (event.code === 'Space') {
+      event.preventDefault()
+    }
+
+    if (event.code === 'KeyE') {
+      event.preventDefault()
+    }
+
     this.pressedKeys.delete(event.code)
   }
 
   private onBlur = () => {
     this.pressedKeys.clear()
+    this.dashQueued = false
+    this.specialQueued = false
   }
 }

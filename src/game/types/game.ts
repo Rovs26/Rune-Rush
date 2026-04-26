@@ -10,6 +10,8 @@ export type Vector2 = {
 }
 
 export type PlayerSkin = 'adventurer' | 'mage'
+export type PlayerClass = PlayerSkin
+export type SpecialPowerId = 'rune_burst' | 'arcane_nova'
 
 export type UpgradeId =
   | 'move_speed'
@@ -45,14 +47,24 @@ export type ArenaBounds = {
 }
 
 export type PlayerState = {
+  playerClass: PlayerClass
   position: Vector2
   velocity: Vector2
+  facingDirection: Vector2
   radius: number
   speed: number
   health: number
   maxHealth: number
   damageCooldownRemaining: number
   damageFlashUntilMs?: number
+  dashCooldown: number
+  dashCooldownRemaining: number
+  dashDurationRemaining: number
+  dashDirection: Vector2
+  specialPowerId: SpecialPowerId
+  specialCooldown: number
+  specialCooldownRemaining: number
+  specialEffectUntilMs?: number
   autoFireCooldownRemaining: number
   autoFireCooldown: number
   projectileDamage: number
@@ -73,6 +85,8 @@ export type EnemyState = {
   hitFlashUntilMs?: number
 }
 
+export type ProjectileKind = 'standard' | 'arcane_nova'
+
 export type ProjectileState = {
   id: number
   position: Vector2
@@ -80,6 +94,7 @@ export type ProjectileState = {
   radius: number
   damage: number
   lifetimeRemaining: number
+  projectileKind: ProjectileKind
 }
 
 export type RunePickupState = {

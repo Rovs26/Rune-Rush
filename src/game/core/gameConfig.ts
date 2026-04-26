@@ -1,4 +1,10 @@
-import type { ArenaBounds, Vector2, Viewport } from '../types/game'
+import type {
+  ArenaBounds,
+  PlayerClass,
+  SpecialPowerId,
+  Vector2,
+  Viewport,
+} from '../types/game'
 
 export const GAME_TITLE = 'Rune Rush'
 export const MAX_FRAME_DELTA = 1 / 20
@@ -22,10 +28,85 @@ export const PLAYER_CONFIG = {
   speed: 260,
   maxHealth: 100,
   damageCooldown: 0.55,
+  dashDuration: 0.18,
+  dashCooldown: 2,
+  dashSpeedMultiplier: 4,
   autoFireCooldown: 0.42,
   projectileDamage: 16,
   baseRuneMagnetRadius: 120,
 } as const
+
+export const PLAYER_CLASS_CONFIG: Record<
+  PlayerClass,
+  {
+    label: string
+    specialPowerId: SpecialPowerId
+    maxHealth: number
+    moveSpeedMultiplier: number
+    damageMultiplier: number
+    fireCooldownMultiplier: number
+    dashCooldownMultiplier: number
+    magnetRadiusMultiplier: number
+  }
+> = {
+  adventurer: {
+    label: 'Adventurer',
+    specialPowerId: 'rune_burst',
+    maxHealth: 100,
+    moveSpeedMultiplier: 1,
+    damageMultiplier: 1,
+    fireCooldownMultiplier: 1,
+    dashCooldownMultiplier: 0.85,
+    magnetRadiusMultiplier: 1,
+  },
+  mage: {
+    label: 'Mage',
+    specialPowerId: 'arcane_nova',
+    maxHealth: 80,
+    moveSpeedMultiplier: 0.92,
+    damageMultiplier: 1.35,
+    fireCooldownMultiplier: 1.12,
+    dashCooldownMultiplier: 1,
+    magnetRadiusMultiplier: 1.25,
+  },
+}
+
+export const SPECIAL_POWER_CONFIG: Record<
+  SpecialPowerId,
+  {
+    name: string
+    cooldown: number
+    effectDurationMs: number
+    accentColor: string
+    radius?: number
+    damage?: number
+    knockback?: number
+    projectileCount?: number
+    projectileDamage?: number
+    projectileSpeedMultiplier?: number
+    projectileLifetimeMultiplier?: number
+  }
+> = {
+  rune_burst: {
+    name: 'Rune Burst',
+    cooldown: 8,
+    effectDurationMs: 280,
+    accentColor: 'rgba(111, 228, 207, 0.88)',
+    radius: 110,
+    damage: 12,
+    knockback: 95,
+  },
+  arcane_nova: {
+    name: 'Arcane Nova',
+    cooldown: 10,
+    effectDurationMs: 260,
+    accentColor: 'rgba(192, 214, 255, 0.9)',
+    projectileCount: 10,
+    projectileDamage: 18,
+    projectileSpeedMultiplier: 0.82,
+    projectileLifetimeMultiplier: 0.9,
+  },
+}
 
 export const ENEMY_CONFIG = {
   radius: 13,

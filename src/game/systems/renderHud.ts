@@ -1,5 +1,31 @@
-import { ARENA_CONFIG } from '../core/gameConfig'
+import {
+  ARENA_CONFIG,
+  PLAYER_CLASS_CONFIG,
+  SPECIAL_POWER_CONFIG,
+} from '../core/gameConfig'
 import type { GameState, Viewport } from '../types/game'
+
+function getDashStatus(state: GameState) {
+  if (state.player.dashDurationRemaining > 0) {
+    return 'Dash Active'
+  }
+
+  if (state.player.dashCooldownRemaining > 0) {
+    return `Dash ${state.player.dashCooldownRemaining.toFixed(1)}s`
+  }
+
+  return 'Dash Ready'
+}
+
+function getSpecialStatus(state: GameState) {
+  const specialName = SPECIAL_POWER_CONFIG[state.player.specialPowerId].name
+
+  if (state.player.specialCooldownRemaining > 0) {
+    return `${specialName} ${state.player.specialCooldownRemaining.toFixed(1)}s`
+  }
+
+  return `${specialName} Ready`
+}
 
 function drawStatCard(
   context: CanvasRenderingContext2D,
@@ -72,24 +98,26 @@ function drawInfoStrip(
   width: number,
   state: GameState,
 ) {
-  const entries = [
+  const topEntries = [
+    `Class ${PLAYER_CLASS_CONFIG[state.player.playerClass].label}`,
     `Enemies ${state.enemies.length}`,
-    `Pickups ${state.runePickups.length}`,
     `Timer ${state.wave.timeRemaining.toFixed(1)}s`,
   ]
+  const bottomEntries = [getDashStatus(state), getSpecialStatus(state)]
 
   context.save()
   context.fillStyle = 'rgba(4, 8, 18, 0.76)'
   context.strokeStyle = 'rgba(216, 229, 242, 0.14)'
   context.lineWidth = 1
   context.beginPath()
-  context.roundRect(x, y, width, 34, 16)
+  context.roundRect(x, y, width, 54, 16)
   context.fill()
   context.stroke()
 
   context.fillStyle = 'rgba(238, 245, 255, 0.82)'
   context.font = "600 13px 'Trebuchet MS', sans-serif"
-  context.fillText(entries.join('   •   '), x + 14, y + 22)
+  context.fillText(topEntries.join('   •   '), x + 14, y + 20)
+  context.fillText(bottomEntries.join('   •   '), x + 14, y + 40)
   context.restore()
 }
 

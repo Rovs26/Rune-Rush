@@ -2,45 +2,36 @@
 
 ## Overview
 
-Rune Rush is a browser-based 2D top-down roguelite arena survival game built with Vite, React, TypeScript, Tailwind CSS, and the Canvas API.
+Rune Rush is a browser-based 2D top-down roguelite arena survival prototype built with Vite, React, TypeScript, Tailwind CSS, and the Canvas API.
 
-## Current Goal
+## Current Product State
 
-Create the initial project scaffold only. Do not build gameplay systems yet.
+The project is no longer scaffold-only. It is now a playable prototype with:
 
-## Product Direction
+- React landing and game shell
+- Canvas-based real-time runtime
+- Player movement
+- Enemy waves
+- Auto attack and projectiles
+- Enemy health, deaths, and score
+- Rune drops, collection, and magnet pull
+- Between-wave upgrade choices
+- Session-only skin selection
+- Generated asset integration with shape fallbacks
+- Lightweight hit and pickup feedback effects
 
-- Fast browser load and iteration during development
-- Clean separation between React UI and Canvas game runtime
-- MVP-first structure that can support later gameplay additions
+## Core Loop
 
-## Initial Concept
+1. Start a run from the landing screen.
+2. Move inside the arena and survive incoming enemy waves.
+3. Auto-fire at the nearest enemy.
+4. Collect rune drops for score and tracking.
+5. Choose 1 upgrade after each cleared wave.
+6. Repeat until health reaches zero.
 
-- Survive enemy waves in an arena
-- Collect glowing runes
-- Unlock skins
-- Choose upgrades between waves
+## Current Constraints
 
-## Planned MVP Features
-
-1. Player movement
-2. Enemy waves
-3. Health system
-4. Auto-attack
-5. Rune pickups
-6. Upgrade choices
-7. Skin selector
-8. High score
-
-## Scaffold Deliverables
-
-- Vite React TypeScript app structure
-- Tailwind CSS integration
-- Rune Rush landing screen
-- Start button that reveals a placeholder game canvas
-- Basic `src/game` folder structure for future systems
-
-## Constraints
-
-- Only edit allowed project files and folders
-- Stop before committing unless explicitly asked
+- The prototype is feature-complete only for the current combat loop, not for full production
+- Manual browser playtesting is still incomplete in the current record
+- Balance values are provisional
+- Sprite assets are currently masked in canvas rather than fully cleaned up at the source image level

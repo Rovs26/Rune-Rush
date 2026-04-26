@@ -21,6 +21,10 @@ export function handleEnemyCollisions(
     player.damageCooldownRemaining - deltaTime,
   )
 
+  if (player.dashDurationRemaining > 0) {
+    return
+  }
+
   const touchingEnemies = enemies.filter((enemy) => isTouching(player, enemy))
 
   if (touchingEnemies.length === 0 || player.damageCooldownRemaining > 0) {

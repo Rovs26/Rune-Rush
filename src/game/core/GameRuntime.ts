@@ -1,8 +1,9 @@
+import { getSelectedPlayerSkin } from './assets'
 import { createPlayer } from '../entities/player'
 import { createUpgradeLevels } from '../entities/upgrade'
 import { applyUpgrade } from '../systems/applyUpgrade'
 import { dropRunes } from '../systems/dropRunes'
-import { fireProjectiles } from '../systems/fireProjectiles'
+import { createRadialProjectileBurst, fireProjectiles } from '../systems/fireProjectiles'
 import { generateUpgradeChoices } from '../systems/generateUpgradeChoices'
 import { handleEnemyCollisions } from '../systems/handleEnemyCollisions'
 import { handleProjectileCollisions } from '../systems/handleProjectileCollisions'
@@ -25,21 +26,28 @@ import {
   publishGameUiSnapshot,
 } from './gameUiBridge'
 import {
+  FEEDBACK_CONFIG,
   MAX_FRAME_DELTA,
+  SPECIAL_POWER_CONFIG,
   getArenaBounds,
   getPlayerSpawnPosition,
 } from './gameConfig'
 import { KeyboardInput } from './input'
 
+function clamp(value: number, min: number, max: number) {
+  return Math.min(Math.max(value, min), max)
+}
+
 function createInitialState(viewport: Viewport): GameState {
   const arenaBounds = getArenaBounds(viewport)
   const waveStart = startWave(1, arenaBounds, 1)
+  const selectedPlayerClass = getSelectedPlayerSkin()
 
   return {
     elapsed: 0,
     phase: 'playing',
     score: 0,
-    player: createPlayer(getPlayerSpawnPosition(viewport)),
+    player: createPlayer(getPlayerSpawnPosition(viewport), selectedPlayerClass),
     enemies: waveStart.enemies,
     projectiles: [],
     runePickups: [],
@@ -102,6 +110,8 @@ export class GameRuntime {
 
     const restartRequested = this.input.consumeRestart()
     const pauseRequested = this.input.consumePauseToggle()
+    const dashRequested = this.input.consumeDash()
+    const specialRequested = this.input.consumeSpecial()
     const arenaBounds = getArenaBounds(viewport)
 
     if (this.state.phase === 'gameOver' && restartRequested) {
@@ -119,13 +129,19 @@ export class GameRuntime {
 
     if (this.state.phase === 'playing') {
       this.state.elapsed += deltaTime
+      this.state.player.specialCooldownRemaining = Math.max(
+        0,
+        this.state.player.specialCooldownRemaining - deltaTime,
+      )
       updatePlayer(
         this.state.player,
         this.input.getMovementVector(),
+        dashRequested,
         deltaTime,
         arenaBounds,
       )
       updateEnemies(this.state.enemies, this.state.player, deltaTime, arenaBounds)
+      this.maybeUseSpecialPower(specialRequested, arenaBounds)
 
       const firedProjectiles = fireProjectiles(
         this.state.player,
@@ -178,6 +194,8 @@ export class GameRuntime {
         this.state.player.health = 0
         this.state.player.velocity.x = 0
         this.state.player.velocity.y = 0
+        this.state.player.dashDurationRemaining = 0
+        this.state.player.specialEffectUntilMs = undefined
         this.state.projectiles = []
         this.state.phase = 'gameOver'
       } else {
@@ -235,10 +253,108 @@ export class GameRuntime {
 
     this.state.phase = 'upgrading'
     this.state.projectiles = []
+    this.state.player.specialEffectUntilMs = undefined
     this.state.upgradeState.pendingWaveNumber = this.state.wave.number + 1
     this.state.upgradeState.currentChoices = generateUpgradeChoices(
       this.state.player,
     )
+  }
+
+  private maybeUseSpecialPower(
+    specialRequested: boolean,
+    arenaBounds: ReturnType<typeof getArenaBounds>,
+  ) {
+    if (!this.state || !specialRequested) {
+      return
+    }
+
+    const player = this.state.player
+
+    if (player.specialCooldownRemaining > 0) {
+      return
+    }
+
+    const specialConfig = SPECIAL_POWER_CONFIG[player.specialPowerId]
+    const now = performance.now()
+
+    player.specialCooldownRemaining = player.specialCooldown
+    player.specialEffectUntilMs = now + specialConfig.effectDurationMs
+
+    if (player.specialPowerId === 'rune_burst') {
+      const radius = specialConfig.radius ?? 0
+      const damage = specialConfig.damage ?? 0
+      const knockback = specialConfig.knockback ?? 0
+
+      this.state.enemies.forEach((enemy) => {
+        const dx = enemy.position.x - player.position.x
+        const dy = enemy.position.y - player.position.y
+        const distance = Math.hypot(dx, dy)
+
+        if (distance > radius + enemy.radius) {
+          return
+        }
+
+        const direction =
+          distance > 0
+            ? { x: dx / distance, y: dy / distance }
+            : { ...player.facingDirection }
+
+        enemy.health -= damage
+        enemy.hitFlashUntilMs = now + FEEDBACK_CONFIG.enemyHitFlashMs
+        enemy.position.x = clamp(
+          enemy.position.x + direction.x * knockback,
+          arenaBounds.left + enemy.radius,
+          arenaBounds.right - enemy.radius,
+        )
+        enemy.position.y = clamp(
+          enemy.position.y + direction.y * knockback,
+          arenaBounds.top + enemy.radius,
+          arenaBounds.bottom - enemy.radius,
+        )
+        enemy.velocity.x = direction.x * knockback * 4
+        enemy.velocity.y = direction.y * knockback * 4
+      })
+
+      this.resolveDefeatedEnemies()
+      return
+    }
+
+    const burst = createRadialProjectileBurst(
+      player,
+      this.state.nextProjectileId,
+      {
+        projectileCount: specialConfig.projectileCount ?? 0,
+        damage: specialConfig.projectileDamage ?? player.projectileDamage,
+        speedMultiplier: specialConfig.projectileSpeedMultiplier ?? 1,
+        lifetimeMultiplier: specialConfig.projectileLifetimeMultiplier ?? 1,
+        projectileKind: 'arcane_nova',
+      },
+    )
+
+    this.state.projectiles.push(...burst.projectiles)
+    this.state.nextProjectileId = burst.nextProjectileId
+  }
+
+  private resolveDefeatedEnemies() {
+    if (!this.state) {
+      return
+    }
+
+    const defeatedEnemies = this.state.enemies.filter((enemy) => enemy.health <= 0)
+
+    if (defeatedEnemies.length === 0) {
+      return
+    }
+
+    this.state.enemies = this.state.enemies.filter((enemy) => enemy.health > 0)
+    this.state.score += defeatedEnemies.reduce(
+      (score, enemy) => score + enemy.scoreValue,
+      0,
+    )
+
+    const runeDropState = dropRunes(defeatedEnemies, this.state.nextRunePickupId)
+    this.state.runePickups.push(...runeDropState.runePickups)
+    this.state.nextRunePickupId = runeDropState.nextRunePickupId
   }
 
   private maybeApplySelectedUpgrade(
