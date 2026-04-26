@@ -11,6 +11,13 @@ export type Vector2 = {
 
 export type PlayerSkin = 'adventurer' | 'mage' | 'ranger' | 'knight'
 export type PlayerClass = PlayerSkin
+export type WeaponId =
+  | 'rune_bolt'
+  | 'arcane_wand'
+  | 'twin_daggers'
+  | 'spirit_bow'
+  | 'fire_orb'
+export type WeaponPattern = 'single' | 'focused' | 'dual' | 'bow' | 'orb'
 export type SpecialPowerId =
   | 'rune_burst'
   | 'arcane_nova'
@@ -51,6 +58,23 @@ export type UpgradeChoice = {
   description: string
 }
 
+export type WeaponDefinition = {
+  id: WeaponId
+  name: string
+  description: string
+  damageMultiplier: number
+  splashDamageMultiplier?: number
+  fireCooldownMultiplier: number
+  projectileSpeedMultiplier: number
+  projectileLifetimeMultiplier: number
+  projectileRadiusMultiplier: number
+  projectileCount: number
+  pattern: WeaponPattern
+  spreadRadians?: number
+  pierceCount?: number
+  explosionRadius?: number
+}
+
 export type UpgradeLevels = Record<UpgradeId, number>
 
 export type UpgradeState = {
@@ -72,6 +96,7 @@ export type ArenaBounds = {
 
 export type PlayerState = {
   playerClass: PlayerClass
+  currentWeaponId: WeaponId
   position: Vector2
   velocity: Vector2
   facingDirection: Vector2
@@ -140,6 +165,11 @@ export type ProjectileKind =
 export type ProjectileState = {
   id: number
   owner: ProjectileOwner
+  weaponId?: WeaponId
+  remainingPierceCount?: number
+  splashDamage?: number
+  explosionRadius?: number
+  hitEnemyIds?: number[]
   position: Vector2
   velocity: Vector2
   radius: number

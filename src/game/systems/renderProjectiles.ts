@@ -14,11 +14,31 @@ export function renderProjectiles(
     const shimmer = (Math.sin(now * 18 + projectile.id * 0.7) + 1) / 2
     const glowRadius = projectile.radius * (2.55 + shimmer * 0.35)
     const coreRadius = projectile.radius * (0.96 + shimmer * 0.18)
+    const isFireOrb =
+      projectile.projectileKind === 'standard' &&
+      projectile.weaponId === 'fire_orb'
+    const isSpiritBow =
+      projectile.projectileKind === 'standard' &&
+      projectile.weaponId === 'spirit_bow'
+    const isTwinDaggers =
+      projectile.projectileKind === 'standard' &&
+      projectile.weaponId === 'twin_daggers'
+    const isArcaneWand =
+      projectile.projectileKind === 'standard' &&
+      projectile.weaponId === 'arcane_wand'
     const isArcaneNova = projectile.projectileKind === 'arcane_nova'
     const isArrowVolley = projectile.projectileKind === 'arrow_volley'
     const isBossThorn = projectile.projectileKind === 'boss_thorn'
     const isSpitterSpore = projectile.projectileKind === 'spitter_spore'
-    const glowColor = isArcaneNova
+    const glowColor = isFireOrb
+      ? 'rgba(255, 153, 76, 0.4)'
+      : isSpiritBow
+      ? 'rgba(183, 242, 255, 0.26)'
+      : isTwinDaggers
+      ? 'rgba(255, 212, 146, 0.3)'
+      : isArcaneWand
+      ? 'rgba(157, 198, 255, 0.42)'
+      : isArcaneNova
       ? 'rgba(192, 214, 255, 0.42)'
       : isArrowVolley
         ? 'rgba(231, 199, 107, 0.34)'
@@ -27,7 +47,15 @@ export function renderProjectiles(
         : isSpitterSpore
           ? 'rgba(157, 212, 122, 0.34)'
       : PROJECTILE_VISUALS.glow
-    const fillColor = isArcaneNova
+    const fillColor = isFireOrb
+      ? '#f08c4f'
+      : isSpiritBow
+      ? '#9de6ef'
+      : isTwinDaggers
+      ? '#d7dfea'
+      : isArcaneWand
+      ? '#8fbaf7'
+      : isArcaneNova
       ? '#bed6ff'
       : isArrowVolley
         ? '#e7c76b'
@@ -36,7 +64,15 @@ export function renderProjectiles(
         : isSpitterSpore
           ? '#7cab5e'
         : PROJECTILE_VISUALS.fill
-    const coreColor = isArcaneNova
+    const coreColor = isFireOrb
+      ? '#fff0d8'
+      : isSpiritBow
+      ? '#f4ffff'
+      : isTwinDaggers
+      ? '#fff6df'
+      : isArcaneWand
+      ? '#f5faff'
+      : isArcaneNova
       ? '#f5fbff'
       : isArrowVolley
         ? '#fff4ca'
@@ -45,7 +81,15 @@ export function renderProjectiles(
         : isSpitterSpore
           ? '#eef8db'
         : PROJECTILE_VISUALS.core
-    const strokeColor = isArcaneNova
+    const strokeColor = isFireOrb
+      ? '#6e2d11'
+      : isSpiritBow
+      ? '#29505a'
+      : isTwinDaggers
+      ? '#4f3816'
+      : isArcaneWand
+      ? '#243654'
+      : isArcaneNova
       ? '#d8e5ff'
       : isArrowVolley
         ? '#5e4615'
@@ -54,8 +98,16 @@ export function renderProjectiles(
         : isSpitterSpore
           ? '#21351b'
         : '#fff6cf'
-    const trailColor = isArcaneNova
-      ? `rgba(216, 229, 255, ${0.58 + shimmer * 0.26})`
+    const trailColor = isFireOrb
+      ? `rgba(255, 191, 127, ${0.56 + shimmer * 0.2})`
+      : isSpiritBow
+      ? `rgba(207, 249, 255, ${0.48 + shimmer * 0.18})`
+      : isTwinDaggers
+      ? `rgba(255, 224, 178, ${0.52 + shimmer * 0.2})`
+      : isArcaneWand
+      ? `rgba(205, 226, 255, ${0.56 + shimmer * 0.22})`
+      : isArcaneNova
+        ? `rgba(216, 229, 255, ${0.58 + shimmer * 0.26})`
       : isArrowVolley
         ? `rgba(255, 237, 187, ${0.52 + shimmer * 0.22})`
       : isBossThorn
@@ -82,15 +134,57 @@ export function renderProjectiles(
     context.save()
     context.strokeStyle = trailColor
     context.lineWidth = (
-      isBossThorn ? 2.6 : isSpitterSpore ? 2.3 : isArrowVolley ? 2.2 : 2
+      isBossThorn
+        ? 2.6
+        : isSpitterSpore
+          ? 2.3
+          : isArrowVolley
+            ? 2.2
+            : isFireOrb
+              ? 2.7
+            : isSpiritBow
+              ? 1.4
+            : isTwinDaggers
+              ? 1.85
+            : isArcaneWand
+              ? 2.5
+              : 2
     ) + shimmer * 0.25
     context.lineCap = 'round'
     context.beginPath()
     context.moveTo(
       projectile.position.x -
-        aimX * projectile.radius * (isSpitterSpore ? 2.1 : isArrowVolley ? 3.4 : 2.8),
+        aimX *
+          projectile.radius *
+          (isSpitterSpore
+            ? 2.1
+            : isArrowVolley
+              ? 3.4
+              : isFireOrb
+                ? 2.45
+              : isSpiritBow
+                ? 5.6
+              : isTwinDaggers
+                ? 3.95
+              : isArcaneWand
+                ? 3.1
+                : 2.8),
       projectile.position.y -
-        aimY * projectile.radius * (isSpitterSpore ? 2.1 : isArrowVolley ? 3.4 : 2.8),
+        aimY *
+          projectile.radius *
+          (isSpitterSpore
+            ? 2.1
+            : isArrowVolley
+              ? 3.4
+              : isFireOrb
+                ? 2.45
+              : isSpiritBow
+                ? 5.6
+              : isTwinDaggers
+                ? 3.95
+              : isArcaneWand
+                ? 3.1
+                : 2.8),
     )
     context.lineTo(projectile.position.x, projectile.position.y)
     context.stroke()
@@ -105,7 +199,21 @@ export function renderProjectiles(
       projectile.position.x,
       projectile.position.y,
       projectile.radius *
-        (isBossThorn ? 1.42 : isSpitterSpore ? 1.5 : isArrowVolley ? 1.12 : 1.32),
+        (isBossThorn
+          ? 1.42
+          : isSpitterSpore
+            ? 1.5
+          : isArrowVolley
+            ? 1.12
+          : isFireOrb
+            ? 1.62
+          : isSpiritBow
+            ? 0.88
+              : isTwinDaggers
+                ? 1.02
+              : isArcaneWand
+                ? 1.38
+                : 1.32),
       0,
       Math.PI * 2,
     )
@@ -142,6 +250,72 @@ export function renderProjectiles(
       context.lineTo(
         projectile.position.x + aimX * projectile.radius * 1.7,
         projectile.position.y + aimY * projectile.radius * 1.7,
+      )
+      context.stroke()
+      context.restore()
+    }
+
+    if (isFireOrb) {
+      context.save()
+      context.strokeStyle = `rgba(255, 232, 188, ${0.54 + shimmer * 0.16})`
+      context.lineWidth = 1.35
+      context.beginPath()
+      context.arc(
+        projectile.position.x,
+        projectile.position.y,
+        projectile.radius * (1.98 + shimmer * 0.12),
+        0,
+        Math.PI * 2,
+      )
+      context.stroke()
+      context.restore()
+    }
+
+    if (isSpiritBow) {
+      context.save()
+      context.strokeStyle = `rgba(244, 255, 255, ${0.82 - shimmer * 0.14})`
+      context.lineWidth = 1.15
+      context.beginPath()
+      context.moveTo(
+        projectile.position.x - aimX * projectile.radius * 4.4,
+        projectile.position.y - aimY * projectile.radius * 4.4,
+      )
+      context.lineTo(
+        projectile.position.x + aimX * projectile.radius * 1.65,
+        projectile.position.y + aimY * projectile.radius * 1.65,
+      )
+      context.stroke()
+      context.restore()
+    }
+
+    if (isTwinDaggers) {
+      context.save()
+      context.strokeStyle = 'rgba(255, 247, 228, 0.76)'
+      context.lineWidth = 1
+      context.beginPath()
+      context.moveTo(
+        projectile.position.x - aimX * projectile.radius * 2.55,
+        projectile.position.y - aimY * projectile.radius * 2.55,
+      )
+      context.lineTo(
+        projectile.position.x + aimX * projectile.radius * 1.05,
+        projectile.position.y + aimY * projectile.radius * 1.05,
+      )
+      context.stroke()
+      context.restore()
+    }
+
+    if (isArcaneWand) {
+      context.save()
+      context.strokeStyle = `rgba(243, 249, 255, ${0.48 + shimmer * 0.22})`
+      context.lineWidth = 1.2
+      context.beginPath()
+      context.arc(
+        projectile.position.x,
+        projectile.position.y,
+        projectile.radius * (1.86 + shimmer * 0.14),
+        0,
+        Math.PI * 2,
       )
       context.stroke()
       context.restore()

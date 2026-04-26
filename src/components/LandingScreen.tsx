@@ -1,5 +1,10 @@
 import { useEffect, useState } from 'react'
-import { PLAYER_CLASS_CONFIG, SPECIAL_POWER_CONFIG } from '../game/core/gameConfig'
+import {
+  DEFAULT_WEAPON_ID,
+  PLAYER_CLASS_CONFIG,
+  SPECIAL_POWER_CONFIG,
+  WEAPON_CONFIG,
+} from '../game/core/gameConfig'
 import { getAudioMuted, setAudioMuted } from '../game/core/audio'
 import {
   clearBestRun,
@@ -199,7 +204,13 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
                   ? SPECIAL_POWER_CONFIG[selectedClassConfig.specialPowerId].name
                   : 'Special pending'}
               </div>
+              <div className="rr-chip">{WEAPON_CONFIG[DEFAULT_WEAPON_ID].name}</div>
             </div>
+
+            <p className="mt-4 text-sm leading-6 text-mist/72">
+              Weapon scaffolding is live, but each fresh run still opens with{' '}
+              {WEAPON_CONFIG[DEFAULT_WEAPON_ID].name}.
+            </p>
 
             <button
               type="button"

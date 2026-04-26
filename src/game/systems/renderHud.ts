@@ -2,6 +2,7 @@ import {
   ARENA_CONFIG,
   PLAYER_CLASS_CONFIG,
   SPECIAL_POWER_CONFIG,
+  WEAPON_CONFIG,
 } from '../core/gameConfig'
 import type { GameState, Viewport } from '../types/game'
 
@@ -130,6 +131,7 @@ function drawInfoStrip(
     : `Enemies Remaining ${state.enemies.length}/${state.wave.enemyCount}`
   const topEntries = [
     `Class ${PLAYER_CLASS_CONFIG[state.player.playerClass].label}`,
+    `Weapon ${WEAPON_CONFIG[state.player.currentWeaponId].name}`,
     remainingLabel,
     activeBoss
       ? `${activeBoss.name} active`

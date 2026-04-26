@@ -6,9 +6,11 @@ import {
 } from '../game/core/assets'
 import { getAudioMuted, setAudioMuted } from '../game/core/audio'
 import {
+  DEFAULT_WEAPON_ID,
   PLAYER_CLASS_CONFIG,
   SPECIAL_POWER_CONFIG,
   STAGE_MAP_CONFIG,
+  WEAPON_CONFIG,
 } from '../game/core/gameConfig'
 import {
   UPGRADE_LABELS,
@@ -17,7 +19,7 @@ import {
   subscribeToGameUi,
   type GameUiSnapshot,
 } from '../game'
-import type { PlayerSkin } from '../game/types/game'
+import type { PlayerSkin, WeaponId } from '../game/types/game'
 import { PlaceholderGameCanvas } from './PlaceholderGameCanvas'
 
 type GameScreenProps = {
@@ -36,6 +38,14 @@ const systemCards = [
   { label: 'Combat', value: 'Nearest-target auto-fire is active' },
   { label: 'Runes', value: 'Drops drift in once you move close' },
   { label: 'Draft', value: 'Each clear pauses for one upgrade' },
+]
+
+const debugWeaponOptions: WeaponId[] = [
+  'rune_bolt',
+  'arcane_wand',
+  'twin_daggers',
+  'spirit_bow',
+  'fire_orb',
 ]
 
 function formatUpgradeMetric(label: string, value: string) {
@@ -197,13 +207,37 @@ export function GameScreen({ onExit }: GameScreenProps) {
   const [selectedSkin, setSelectedSkinState] = useState<PlayerSkin>(() =>
     getSelectedPlayerSkin(),
   )
+  const [selectedWeapon, setSelectedWeapon] = useState<WeaponId>(
+    DEFAULT_WEAPON_ID,
+  )
   const [isAudioMuted, setIsAudioMuted] = useState(() => getAudioMuted())
   const selectedClassSummary = getClassTraitSummary(selectedSkin)
   const stageMapNodes = buildStageMap(gameUi.currentWave)
 
   useEffect(() => {
     preloadGameAssets()
-    return subscribeToGameUi(setGameUi)
+    const unsubscribe = subscribeToGameUi(setGameUi)
+    const handleWeaponChanged = (event: Event) => {
+      const weaponEvent = event as CustomEvent<{ weaponId?: WeaponId }>
+      const weaponId = weaponEvent.detail?.weaponId
+
+      if (weaponId) {
+        setSelectedWeapon(weaponId)
+      }
+    }
+
+    window.addEventListener(
+      'rr:weapon-changed',
+      handleWeaponChanged as EventListener,
+    )
+
+    return () => {
+      window.removeEventListener(
+        'rr:weapon-changed',
+        handleWeaponChanged as EventListener,
+      )
+      unsubscribe()
+    }
   }, [])
 
   return (
@@ -462,6 +496,64 @@ export function GameScreen({ onExit }: GameScreenProps) {
                   <span className="text-sm leading-6 text-mist/72">{line}</span>
                 </div>
               ))}
+            </div>
+          </article>
+
+          <article className="rr-panel px-5 py-5">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="text-xs uppercase tracking-[0.32em] text-rune/78">
+                  Weapon Debug
+                </p>
+                <p className="mt-2 text-sm leading-6 text-mist/72">
+                  Rune Bolt, Arcane Wand, Twin Daggers, Spirit Bow, and Fire Orb are live here for testing.
+                </p>
+              </div>
+              <div className="rr-chip">Debug only</div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3">
+              {debugWeaponOptions.map((weaponId) => {
+                const weapon = WEAPON_CONFIG[weaponId]
+                const isActive = selectedWeapon === weaponId
+
+                return (
+                  <button
+                    key={weaponId}
+                    type="button"
+                    onClick={() => {
+                      setSelectedWeapon(weaponId)
+                      window.dispatchEvent(
+                        new CustomEvent('rr:set-weapon', {
+                          detail: { weaponId },
+                        }),
+                      )
+                    }}
+                    className={`rr-toggle ${isActive ? 'rr-toggle-active' : ''}`}
+                  >
+                    <span className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                      {weapon.name}
+                    </span>
+                    <span className="text-sm leading-6 text-mist/76">
+                      {weapon.description}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div className="rr-metric">
+                <span className="text-sm text-mist/72">Equipped</span>
+                <span className="font-semibold text-white">
+                  {WEAPON_CONFIG[selectedWeapon].name}
+                </span>
+              </div>
+              <div className="rr-metric">
+                <span className="text-sm leading-6 text-mist/72">
+                  Restart resets the run to Rune Bolt in this phase.
+                </span>
+              </div>
             </div>
           </article>
 

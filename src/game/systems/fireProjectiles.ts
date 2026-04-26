@@ -1,4 +1,9 @@
-import { PLAYER_CONFIG, PROJECTILE_CONFIG } from '../core/gameConfig'
+import {
+  DEFAULT_WEAPON_ID,
+  PLAYER_CONFIG,
+  PROJECTILE_CONFIG,
+  WEAPON_CONFIG,
+} from '../core/gameConfig'
 import { createProjectile } from '../entities/projectile'
 import type {
   EnemyState,
@@ -42,12 +47,39 @@ function normalizeVector(vector: Vector2) {
   }
 }
 
+function rotateVector(vector: Vector2, angleRadians: number) {
+  const cosine = Math.cos(angleRadians)
+  const sine = Math.sin(angleRadians)
+
+  return {
+    x: vector.x * cosine - vector.y * sine,
+    y: vector.x * sine + vector.y * cosine,
+  }
+}
+
+function getAutoFireWeaponId(player: PlayerState) {
+  if (
+    player.currentWeaponId === 'rune_bolt' ||
+    player.currentWeaponId === 'arcane_wand' ||
+    player.currentWeaponId === 'twin_daggers' ||
+    player.currentWeaponId === 'spirit_bow' ||
+    player.currentWeaponId === 'fire_orb'
+  ) {
+    return player.currentWeaponId
+  }
+
+  return DEFAULT_WEAPON_ID
+}
+
 export function fireProjectiles(
   player: PlayerState,
   enemies: EnemyState[],
   deltaTime: number,
   nextProjectileId: number,
 ) {
+  const autoFireWeaponId = getAutoFireWeaponId(player)
+  const weapon = WEAPON_CONFIG[autoFireWeaponId]
+
   player.autoFireCooldownRemaining = Math.max(
     0,
     player.autoFireCooldownRemaining - deltaTime,
@@ -85,7 +117,74 @@ export function fireProjectiles(
       direction.y * (PLAYER_CONFIG.radius + PROJECTILE_CONFIG.spawnOffset),
   }
 
-  player.autoFireCooldownRemaining = player.autoFireCooldown
+  player.autoFireCooldownRemaining =
+    player.autoFireCooldown * weapon.fireCooldownMultiplier
+
+  if (autoFireWeaponId === 'twin_daggers') {
+    const halfSpread = (weapon.spreadRadians ?? 0) / 2
+    const sideVector = {
+      x: -direction.y,
+      y: direction.x,
+    }
+    const spawnDistance =
+      PLAYER_CONFIG.radius + PROJECTILE_CONFIG.spawnOffset * 0.82
+    const lateralOffset = player.radius * 0.32
+    const leftDirection = rotateVector(direction, -halfSpread)
+    const rightDirection = rotateVector(direction, halfSpread)
+    const sharedDamage = player.projectileDamage * weapon.damageMultiplier
+    const sharedOptions = {
+      projectileKind: 'standard' as const,
+      weaponId: autoFireWeaponId,
+      pierceCount: weapon.pierceCount,
+      splashDamage:
+        weapon.splashDamageMultiplier !== undefined
+          ? player.projectileDamage * weapon.splashDamageMultiplier
+          : undefined,
+      explosionRadius: weapon.explosionRadius,
+      speedMultiplier: weapon.projectileSpeedMultiplier,
+      lifetimeMultiplier: weapon.projectileLifetimeMultiplier,
+      radiusMultiplier: weapon.projectileRadiusMultiplier,
+    }
+
+    return {
+      projectiles: [
+        createProjectile(
+          nextProjectileId,
+          {
+            x:
+              player.position.x +
+              direction.x * spawnDistance -
+              sideVector.x * lateralOffset,
+            y:
+              player.position.y +
+              direction.y * spawnDistance -
+              sideVector.y * lateralOffset,
+          },
+          leftDirection,
+          sharedDamage,
+          sharedOptions,
+        ),
+        createProjectile(
+          nextProjectileId + 1,
+          {
+            x:
+              player.position.x +
+              direction.x * spawnDistance +
+              sideVector.x * lateralOffset,
+            y:
+              player.position.y +
+              direction.y * spawnDistance +
+              sideVector.y * lateralOffset,
+          },
+          rightDirection,
+          sharedDamage,
+          sharedOptions,
+        ),
+      ] as ProjectileState[],
+      nextProjectileId: nextProjectileId + 2,
+      didFire: true,
+    }
+  }
 
   return {
     projectiles: [
@@ -93,8 +192,20 @@ export function fireProjectiles(
         nextProjectileId,
         spawnPosition,
         direction,
-        player.projectileDamage,
-        { projectileKind: 'standard' },
+        player.projectileDamage * weapon.damageMultiplier,
+        {
+          projectileKind: 'standard',
+          weaponId: autoFireWeaponId,
+          pierceCount: weapon.pierceCount,
+          splashDamage:
+            weapon.splashDamageMultiplier !== undefined
+              ? player.projectileDamage * weapon.splashDamageMultiplier
+              : undefined,
+          explosionRadius: weapon.explosionRadius,
+          speedMultiplier: weapon.projectileSpeedMultiplier,
+          lifetimeMultiplier: weapon.projectileLifetimeMultiplier,
+          radiusMultiplier: weapon.projectileRadiusMultiplier,
+        },
       ),
     ] as ProjectileState[],
     nextProjectileId: nextProjectileId + 1,

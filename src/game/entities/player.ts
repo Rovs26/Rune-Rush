@@ -1,4 +1,5 @@
 import {
+  DEFAULT_WEAPON_ID,
   PLAYER_CLASS_CONFIG,
   PLAYER_CONFIG,
   SPECIAL_POWER_CONFIG,
@@ -23,6 +24,7 @@ export function createPlayer(
 
   return {
     playerClass,
+    currentWeaponId: DEFAULT_WEAPON_ID,
     position: { ...position },
     velocity: { x: 0, y: 0 },
     facingDirection: { x: 0, y: -1 },

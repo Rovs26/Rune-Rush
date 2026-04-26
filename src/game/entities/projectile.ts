@@ -4,6 +4,7 @@ import type {
   ProjectileOwner,
   ProjectileState,
   Vector2,
+  WeaponId,
 } from '../types/game'
 
 export const PROJECTILE_VISUALS = {
@@ -19,6 +20,10 @@ export function createProjectile(
   damage: number,
   options?: {
     owner?: ProjectileOwner
+    weaponId?: WeaponId
+    pierceCount?: number
+    splashDamage?: number
+    explosionRadius?: number
     speedMultiplier?: number
     lifetimeMultiplier?: number
     projectileKind?: ProjectileKind
@@ -26,6 +31,10 @@ export function createProjectile(
   },
 ): ProjectileState {
   const owner = options?.owner ?? 'player'
+  const weaponId = options?.weaponId
+  const remainingPierceCount = options?.pierceCount
+  const splashDamage = options?.splashDamage
+  const explosionRadius = options?.explosionRadius
   const speedMultiplier = options?.speedMultiplier ?? 1
   const lifetimeMultiplier = options?.lifetimeMultiplier ?? 1
   const projectileKind = options?.projectileKind ?? 'standard'
@@ -34,6 +43,11 @@ export function createProjectile(
   return {
     id,
     owner,
+    weaponId,
+    remainingPierceCount,
+    splashDamage,
+    explosionRadius,
+    hitEnemyIds: [],
     position: { ...position },
     velocity: {
       x: direction.x * PROJECTILE_CONFIG.speed * speedMultiplier,

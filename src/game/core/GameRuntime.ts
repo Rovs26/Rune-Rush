@@ -24,7 +24,7 @@ import { updateEnemies } from '../systems/updateEnemies'
 import { updatePlayer } from '../systems/updatePlayer'
 import { updateProjectiles } from '../systems/updateProjectiles'
 import { updateRunePickups } from '../systems/updateRunePickups'
-import type { GameState, Viewport } from '../types/game'
+import type { GameState, Viewport, WeaponId } from '../types/game'
 import {
   clearPendingUpgradeSelection,
   consumeUpgradeSelection,
@@ -37,6 +37,7 @@ import {
   MAX_FRAME_DELTA,
   PLAYER_CONFIG,
   SPECIAL_POWER_CONFIG,
+  WEAPON_CONFIG,
   getArenaBounds,
   getPlayerSpawnPosition,
 } from './gameConfig'
@@ -89,6 +90,7 @@ export class GameRuntime {
 
     clearPendingUpgradeSelection()
     this.input.start()
+    window.addEventListener('rr:set-weapon', this.handleWeaponSet as EventListener)
     this.lastFrameTime = null
     this.frameId = window.requestAnimationFrame(this.tick)
   }
@@ -101,6 +103,10 @@ export class GameRuntime {
 
     clearPendingUpgradeSelection()
     this.input.stop()
+    window.removeEventListener(
+      'rr:set-weapon',
+      this.handleWeaponSet as EventListener,
+    )
     this.lastFrameTime = null
   }
 
@@ -115,6 +121,7 @@ export class GameRuntime {
 
     if (!this.state) {
       this.state = createInitialState(viewport)
+      this.publishWeaponState(this.state.player.currentWeaponId)
     }
 
     const restartRequested = this.input.consumeRestart()
@@ -125,6 +132,7 @@ export class GameRuntime {
 
     if (this.state.phase === 'gameOver' && restartRequested) {
       this.state = createInitialState(viewport)
+      this.publishWeaponState(this.state.player.currentWeaponId)
       this.lastFrameTime = time
     }
 
@@ -297,6 +305,30 @@ export class GameRuntime {
 
     this.publishUiState()
     this.frameId = window.requestAnimationFrame(this.tick)
+  }
+
+  private handleWeaponSet = (event: Event) => {
+    if (!this.state) {
+      return
+    }
+
+    const customEvent = event as CustomEvent<{ weaponId?: WeaponId }>
+    const weaponId = customEvent.detail?.weaponId
+
+    if (!weaponId || !(weaponId in WEAPON_CONFIG)) {
+      return
+    }
+
+    this.state.player.currentWeaponId = weaponId
+    this.publishWeaponState(weaponId)
+  }
+
+  private publishWeaponState(weaponId: WeaponId) {
+    window.dispatchEvent(
+      new CustomEvent('rr:weapon-changed', {
+        detail: { weaponId },
+      }),
+    )
   }
 
   private beginWave(waveNumber: number, arenaBounds: ReturnType<typeof getArenaBounds>) {
