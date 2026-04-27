@@ -65,3 +65,45 @@ Use timestamp-based hit flashes and pickup pulses for lightweight feedback.
 ### Reason
 
 This adds game feel without introducing a separate particle or effect state subsystem.
+
+## 2026-04-26 to 2026-04-27
+
+### Decision
+
+Keep React overlays for `stageClear`, `upgrading`, and `market` phases instead of pushing those flows into the canvas.
+
+### Reason
+
+This keeps purchase and choice UIs readable, keyboard-accessible, and easier to maintain without complicating gameplay rendering.
+
+### Decision
+
+Use run-based weapon progression instead of permanent weapon progression.
+
+### Reason
+
+The prototype needs a self-contained economy loop without introducing save migrations, account state, or backend persistence.
+
+### Decision
+
+Store best run and audio preferences in local storage only.
+
+### Reason
+
+The project is static-hosted and does not require accounts or backend state for the current milestone.
+
+### Decision
+
+Keep deployment static and Vercel-friendly with no backend requirements.
+
+### Reason
+
+The current product is entirely client-side, and a static deployment target minimizes ops complexity for the prototype phase.
+
+### Decision
+
+Use transparent-PNG-first rendering with fallback shapes and silent-missing-asset behavior.
+
+### Reason
+
+The project now has richer art support, but the runtime still needs to be stable when optional assets are absent in local or deployed environments.

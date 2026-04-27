@@ -25,6 +25,15 @@ export type GameAssetKey =
   | 'background_stage_3_moonlit_marsh'
   | 'background_stage_4_crystal_thicket'
   | 'background_boss_ancient_rune_circle'
+  | 'effect_dash_afterimage'
+  | 'effect_rune_burst'
+  | 'effect_arcane_nova'
+  | 'effect_arrow_volley'
+  | 'effect_guardian_stand'
+  | 'effect_fire_orb_explosion'
+  | 'ui_boss_intro_banner'
+  | 'ui_stage_clear_banner'
+  | 'ui_market_bg'
 
 const ASSET_PATHS: Record<GameAssetKey, string> = {
   player_adventurer: '/assets/player/adventurer.png',
@@ -55,6 +64,15 @@ const ASSET_PATHS: Record<GameAssetKey, string> = {
     '/assets/backgrounds/stage-4-crystal-thicket.png',
   background_boss_ancient_rune_circle:
     '/assets/backgrounds/boss-ancient-rune-circle.png',
+  effect_dash_afterimage: '/assets/effects/dash-afterimage.png',
+  effect_rune_burst: '/assets/effects/rune-burst.png',
+  effect_arcane_nova: '/assets/effects/arcane-nova.png',
+  effect_arrow_volley: '/assets/effects/arrow-volley.png',
+  effect_guardian_stand: '/assets/effects/guardian-stand.png',
+  effect_fire_orb_explosion: '/assets/effects/fire-orb-explosion.png',
+  ui_boss_intro_banner: '/assets/ui/boss-intro-banner.png',
+  ui_stage_clear_banner: '/assets/ui/stage-clear-banner.png',
+  ui_market_bg: '/assets/ui/market-bg.png',
 }
 
 const imageCache: Partial<Record<GameAssetKey, HTMLImageElement>> = {}
@@ -174,4 +192,34 @@ export function getStageBackgroundImage(stageNumber: number) {
   }
 
   return getGameImage('background_stage_1_arcane_forest')
+}
+
+export function getSpecialEffectImageKey(playerSkin: PlayerSkin) {
+  if (playerSkin === 'mage') {
+    return 'effect_arcane_nova' as const
+  }
+
+  if (playerSkin === 'ranger') {
+    return 'effect_arrow_volley' as const
+  }
+
+  if (playerSkin === 'knight') {
+    return 'effect_guardian_stand' as const
+  }
+
+  return 'effect_rune_burst' as const
+}
+
+export function getUiBannerPath(
+  banner: 'boss_intro' | 'stage_clear' | 'market',
+) {
+  if (banner === 'boss_intro') {
+    return getGameAssetPath('ui_boss_intro_banner')
+  }
+
+  if (banner === 'market') {
+    return getGameAssetPath('ui_market_bg')
+  }
+
+  return getGameAssetPath('ui_stage_clear_banner')
 }

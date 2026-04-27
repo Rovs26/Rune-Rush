@@ -33,10 +33,12 @@ import {
   clearPendingMarketContinue,
   clearPendingMarketPurchase,
   clearPendingMarketReroll,
+  clearPendingStageClearContinue,
   clearPendingUpgradeSelection,
   consumeMarketContinue,
   consumeMarketPurchase,
   consumeMarketReroll,
+  consumeStageClearContinue,
   consumeUpgradeSelection,
   getBestRun,
   publishGameUiSnapshot,
@@ -48,7 +50,9 @@ import {
   MAX_FRAME_DELTA,
   PLAYER_CONFIG,
   SPECIAL_POWER_CONFIG,
+  WEAPON_LEVEL_CONFIG,
   getMarketOffers,
+  getNextWeaponLevel,
   getMarketRerollCost,
   getArenaBounds,
   getPlayerSpawnPosition,
@@ -84,6 +88,12 @@ function createInitialState(viewport: Viewport): GameState {
       worldEffects: [],
       nextWorldEffectId: 1,
     },
+    stageClearState: {
+      clearedStageNumber: null,
+      pendingWaveNumber: null,
+      nextStep: 'upgrade',
+      marketReason: null,
+    },
     upgradeState: {
       currentChoices: [],
       pendingWaveNumber: null,
@@ -117,6 +127,7 @@ export class GameRuntime {
     }
 
     clearPendingUpgradeSelection()
+    clearPendingStageClearContinue()
     clearPendingMarketContinue()
     clearPendingMarketPurchase()
     clearPendingMarketReroll()
@@ -132,6 +143,7 @@ export class GameRuntime {
     }
 
     clearPendingUpgradeSelection()
+    clearPendingStageClearContinue()
     clearPendingMarketContinue()
     clearPendingMarketPurchase()
     clearPendingMarketReroll()
@@ -161,6 +173,7 @@ export class GameRuntime {
 
     if (restartRequested) {
       clearPendingUpgradeSelection()
+      clearPendingStageClearContinue()
       clearPendingMarketContinue()
       clearPendingMarketPurchase()
       clearPendingMarketReroll()
@@ -168,7 +181,9 @@ export class GameRuntime {
       this.lastFrameTime = time
     }
 
-    if (this.state.phase === 'upgrading') {
+    if (this.state.phase === 'stageClear') {
+      this.maybeContinueFromStageClear(arenaBounds)
+    } else if (this.state.phase === 'upgrading') {
       this.maybeApplySelectedUpgrade(arenaBounds)
     } else if (this.state.phase === 'market') {
       this.maybePurchaseFromMarket()
@@ -406,6 +421,7 @@ export class GameRuntime {
     }
 
     clearPendingUpgradeSelection()
+    clearPendingStageClearContinue()
     clearPendingMarketContinue()
     clearPendingMarketPurchase()
     clearPendingMarketReroll()
@@ -427,29 +443,47 @@ export class GameRuntime {
     this.state.feedback.screenShakeMagnitude = 0
     this.state.feedback.lastRootSlamImpactUntilMs = 0
     this.state.feedback.worldEffects = []
+    this.state.stageClearState.clearedStageNumber = null
+    this.state.stageClearState.pendingWaveNumber = null
+    this.state.stageClearState.nextStep = 'upgrade'
+    this.state.stageClearState.marketReason = null
   }
 
   private enterUpgradeSelection() {
     if (!this.state) {
-      return
+      return false
     }
 
+    const nextWaveNumber =
+      this.state.stageClearState.pendingWaveNumber ?? this.state.wave.number + 1
+    const nextChoices = generateUpgradeChoices(this.state.player)
+
+    if (nextChoices.length === 0) {
+      this.state.upgradeState.currentChoices = []
+      this.state.upgradeState.pendingWaveNumber = null
+      return false
+    }
+
+    clearPendingStageClearContinue()
     clearPendingMarketContinue()
     clearPendingMarketPurchase()
     clearPendingMarketReroll()
     this.state.phase = 'upgrading'
     this.state.projectiles = []
     this.state.player.specialEffectUntilMs = undefined
-    this.state.upgradeState.pendingWaveNumber = this.state.wave.number + 1
-    this.state.upgradeState.currentChoices = generateUpgradeChoices(
-      this.state.player,
-    )
+    this.state.upgradeState.pendingWaveNumber = nextWaveNumber
+    this.state.upgradeState.currentChoices = nextChoices
     this.state.marketState.currentOffers = []
     this.state.marketState.pendingWaveNumber = null
     this.state.marketState.reason = null
     this.state.marketState.rerollCount = 0
     this.state.marketState.offerRollIndex = 0
     this.state.feedback.worldEffects = []
+    this.state.stageClearState.clearedStageNumber = null
+    this.state.stageClearState.pendingWaveNumber = null
+    this.state.stageClearState.nextStep = 'upgrade'
+    this.state.stageClearState.marketReason = null
+    return true
   }
 
   private enterMarket(reason: 'milestone' | 'boss') {
@@ -458,10 +492,12 @@ export class GameRuntime {
     }
 
     clearPendingUpgradeSelection()
+    clearPendingStageClearContinue()
     clearPendingMarketContinue()
     clearPendingMarketPurchase()
     clearPendingMarketReroll()
-    const nextWaveNumber = this.state.wave.number + 1
+    const nextWaveNumber =
+      this.state.stageClearState.pendingWaveNumber ?? this.state.wave.number + 1
 
     this.state.phase = 'market'
     this.state.projectiles = []
@@ -473,8 +509,39 @@ export class GameRuntime {
     this.state.marketState.rerollCount = 0
     this.state.marketState.offerRollIndex = 0
     this.state.feedback.worldEffects = []
+    this.state.stageClearState.clearedStageNumber = null
+    this.state.stageClearState.pendingWaveNumber = null
+    this.state.stageClearState.nextStep = 'upgrade'
+    this.state.stageClearState.marketReason = null
     this.refreshMarketOffers()
     this.state.nonBossClearsSinceMarket = 0
+  }
+
+  private enterStageClear(nextStep: 'market' | 'upgrade', reason: 'milestone' | 'boss' | null) {
+    if (!this.state) {
+      return
+    }
+
+    clearPendingUpgradeSelection()
+    clearPendingStageClearContinue()
+    clearPendingMarketContinue()
+    clearPendingMarketPurchase()
+    clearPendingMarketReroll()
+    this.state.phase = 'stageClear'
+    this.state.projectiles = []
+    this.state.player.specialEffectUntilMs = undefined
+    this.state.feedback.worldEffects = []
+    this.state.upgradeState.currentChoices = []
+    this.state.upgradeState.pendingWaveNumber = null
+    this.state.marketState.currentOffers = []
+    this.state.marketState.pendingWaveNumber = null
+    this.state.marketState.reason = null
+    this.state.marketState.rerollCount = 0
+    this.state.marketState.offerRollIndex = 0
+    this.state.stageClearState.clearedStageNumber = this.state.wave.number
+    this.state.stageClearState.pendingWaveNumber = this.state.wave.number + 1
+    this.state.stageClearState.nextStep = nextStep
+    this.state.stageClearState.marketReason = reason
   }
 
   private handleClearedWave() {
@@ -483,7 +550,7 @@ export class GameRuntime {
     }
 
     if (this.state.wave.isBossStage) {
-      this.enterMarket('boss')
+      this.enterStageClear('market', 'boss')
       return
     }
 
@@ -493,11 +560,39 @@ export class GameRuntime {
       this.state.nonBossClearsSinceMarket >=
       MARKET_CONFIG.nonBossStagesBetweenMarkets
     ) {
-      this.enterMarket('milestone')
+      this.enterStageClear('market', 'milestone')
       return
     }
 
-    this.enterUpgradeSelection()
+    this.enterStageClear('upgrade', null)
+  }
+
+  private maybeContinueFromStageClear(
+    arenaBounds: ReturnType<typeof getArenaBounds>,
+  ) {
+    if (!this.state || this.state.phase !== 'stageClear') {
+      return
+    }
+
+    const shouldContinue = consumeStageClearContinue()
+
+    if (!shouldContinue) {
+      return
+    }
+
+    if (this.state.stageClearState.nextStep === 'market') {
+      this.enterMarket(this.state.stageClearState.marketReason ?? 'milestone')
+      return
+    }
+
+    const didEnterUpgradeSelection = this.enterUpgradeSelection()
+
+    if (!didEnterUpgradeSelection) {
+      this.beginWave(
+        this.state.stageClearState.pendingWaveNumber ?? this.state.wave.number + 1,
+        arenaBounds,
+      )
+    }
   }
 
   private maybeContinueFromMarket(
@@ -545,6 +640,13 @@ export class GameRuntime {
     this.state.currentRunes -= selectedOffer.cost
 
     if (selectedOffer.kind === 'weapon') {
+      const currentLevel = this.state.player.weaponLevels[selectedOffer.weaponId]
+      const nextLevel = getNextWeaponLevel(currentLevel)
+
+      this.state.player.weaponLevels[selectedOffer.weaponId] = Math.min(
+        WEAPON_LEVEL_CONFIG.maxLevel,
+        nextLevel,
+      )
       this.state.player.currentWeaponId = selectedOffer.weaponId
     } else if (selectedOffer.kind === 'heal') {
       this.state.player.health = Math.min(
@@ -590,6 +692,7 @@ export class GameRuntime {
       nextStageNumber:
         this.state.marketState.pendingWaveNumber ?? this.state.wave.number + 1,
       currentWeaponId: this.state.player.currentWeaponId,
+      weaponLevels: this.state.player.weaponLevels,
       currentHealth: this.state.player.health,
       maxHealth: this.state.player.maxHealth,
       currentRunes: this.state.currentRunes,
@@ -814,6 +917,7 @@ export class GameRuntime {
     const snapshot = {
       phase: this.state.phase,
       currentWave: this.state.wave.number,
+      totalRunesCollected: this.state.totalRunesCollected,
       pendingWaveNumber: this.state.upgradeState.pendingWaveNumber,
       upgradeChoices: this.state.upgradeState.currentChoices,
       marketOffers: this.state.marketState.currentOffers,
@@ -822,8 +926,10 @@ export class GameRuntime {
       marketRerollCost: getMarketRerollCost(this.state.marketState.rerollCount),
       upgradeLevels: this.state.upgradeState.levels,
       bestRun: getBestRun(),
+      score: this.state.score,
       currentRunes: this.state.currentRunes,
       currentWeaponId: this.state.player.currentWeaponId,
+      weaponLevels: { ...this.state.player.weaponLevels },
       statSummary: {
         moveSpeed: this.state.player.speed,
         fireCooldown: this.state.player.autoFireCooldown,

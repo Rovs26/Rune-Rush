@@ -89,14 +89,39 @@ select {
     background-color: #0a1621;
   }
 
+  .rr-menu-card {
+    @apply rounded-[28px] border shadow-aura;
+    min-width: 0;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(11, 21, 31, 0.94);
+  }
+
+  .rr-action-card {
+    @apply rounded-[28px] border shadow-aura;
+    min-width: 0;
+    border-color: rgba(231, 199, 107, 0.24);
+    background-color: #111810;
+  }
+
   .rr-chip {
     @apply inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs uppercase tracking-[0.28em] text-mist/80;
     border-color: rgba(255, 255, 255, 0.1);
     background-color: #101c28;
   }
 
+  .rr-shortcut-badge {
+    @apply inline-flex items-center rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em];
+    border-color: rgba(255, 255, 255, 0.12);
+    background-color: rgba(255, 255, 255, 0.06);
+    color: rgba(216, 229, 242, 0.78);
+  }
+
   .rr-button-primary {
     @apply inline-flex items-center justify-center rounded-full border border-gold bg-gold px-6 py-3 text-sm font-semibold uppercase tracking-[0.22em] text-slate-950 transition hover:-translate-y-0.5 hover:bg-[#f0d37e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold;
+  }
+
+  .rr-hero-play {
+    @apply inline-flex items-center justify-center rounded-[22px] border border-gold bg-gold px-6 py-5 text-lg font-semibold uppercase tracking-[0.24em] text-slate-950 transition hover:-translate-y-0.5 hover:bg-[#f0d37e] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-gold;
   }
 
   .rr-button-secondary {
@@ -125,10 +150,103 @@ select {
     box-shadow: 0 0 0 1px rgba(111, 228, 207, 0.12);
   }
 
+  .rr-class-card {
+    @apply flex min-h-[320px] flex-col justify-between rounded-[30px] border p-5 text-left transition hover:-translate-y-1 hover:border-rune/50;
+    min-width: 0;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: rgba(10, 20, 30, 0.96);
+  }
+
+  .rr-class-card:hover {
+    background-color: #111d29;
+  }
+
+  .rr-class-card-active {
+    border-color: rgba(111, 228, 207, 0.58);
+    background-color: #12211f;
+    box-shadow: 0 0 0 1px rgba(111, 228, 207, 0.16);
+  }
+
+  .rr-mini-toggle {
+    @apply flex min-h-[84px] flex-col rounded-[20px] border px-4 py-4 text-left transition hover:border-rune/45;
+    min-width: 0;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: #0a131d;
+  }
+
+  .rr-mini-toggle:hover {
+    background-color: #101b27;
+  }
+
+  .rr-mini-toggle-active {
+    @apply border-rune/70 text-white;
+    background-color: #10211d;
+    box-shadow: 0 0 0 1px rgba(111, 228, 207, 0.12);
+  }
+
   .rr-metric {
     @apply flex items-center justify-between rounded-[22px] border px-4 py-3;
     border-color: rgba(255, 255, 255, 0.08);
     background-color: #09111a;
+  }
+
+  .rr-menu-stat {
+    @apply rounded-[20px] border px-4 py-4;
+    min-width: 0;
+    border-color: rgba(255, 255, 255, 0.08);
+    background-color: #0a121b;
+  }
+
+  .rr-shop-summary {
+    @apply rounded-[24px] border p-4;
+    min-width: 0;
+    border-color: rgba(255, 255, 255, 0.1);
+    background-color: #0b151f;
+  }
+
+  .rr-shop-action {
+    @apply rounded-[24px] border p-4;
+    min-width: 0;
+    border-color: rgba(111, 228, 207, 0.18);
+    background-color: #0d1821;
+  }
+
+  .rr-loot-card {
+    @apply rounded-[28px] border p-5 transition;
+    min-width: 0;
+    background-color: #0c1822;
+  }
+
+  .rr-loot-card:hover {
+    transform: translateY(-2px);
+  }
+
+  .rr-loot-card-weapon {
+    border-color: rgba(231, 199, 107, 0.18);
+    background-color: #121915;
+    box-shadow: 0 0 0 1px rgba(231, 199, 107, 0.06);
+  }
+
+  .rr-loot-card-weapon:hover {
+    border-color: rgba(231, 199, 107, 0.34);
+  }
+
+  .rr-loot-card-heal {
+    border-color: rgba(111, 228, 207, 0.14);
+    background-color: #0e1820;
+  }
+
+  .rr-loot-card-heal:hover {
+    border-color: rgba(111, 228, 207, 0.3);
+  }
+
+  .rr-loot-card-upgrade {
+    border-color: rgba(140, 184, 255, 0.14);
+    background-color: #101824;
+  }
+
+  .rr-loot-card-upgrade:hover {
+    border-color: rgba(140, 184, 255, 0.28);
   }
 
   .rr-upgrade-card {
@@ -148,11 +266,32 @@ select {
   }
 
   .rr-overlay-panel {
-    @apply w-full rounded-[30px] border p-4 shadow-aura sm:p-5 md:p-6;
+    @apply relative w-full rounded-[30px] border p-4 shadow-aura sm:p-5 md:p-6;
     max-height: min(860px, calc(100vh - 2rem));
     overflow-y: auto;
     min-width: 0;
     border-color: rgba(255, 255, 255, 0.12);
     background-color: rgba(10, 22, 33, 0.96);
+  }
+
+  .rr-overlay-art {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: contain;
+    mix-blend-mode: screen;
+  }
+
+  .rr-overlay-art-stage-clear {
+    opacity: 0.12;
+    background-size: min(36rem, 86%);
+  }
+
+  .rr-overlay-art-market {
+    opacity: 0.14;
+    background-position: center top;
+    background-size: min(44rem, 96%);
   }
 }

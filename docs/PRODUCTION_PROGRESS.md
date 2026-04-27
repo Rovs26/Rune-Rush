@@ -2,47 +2,69 @@
 
 ## Status
 
-- Phase: Playable combat prototype with dash mobility
-- State: Completed for the current slice
+- Phase: Deployment-prep prototype
+- State: Feature-complete for the current single-run roguelite slice
 
-## Completed
+## Completed Phases
 
-- Vite + React + TypeScript scaffold
-- Tailwind CSS app shell
-- Landing screen and game screen flow
+### Foundation
+
+- Vite + React + TypeScript + Tailwind scaffold
 - Canvas runtime with `requestAnimationFrame`
-- Keyboard movement with WASD and arrow keys
-- Arena bounds clamping
-- Enemy spawning and wave progression
-- Auto attack targeting and projectile firing
-- Enemy health, deaths, and kill-based score
-- Rune drops, rune collection, and magnet effect
-- Between-wave upgrade choices with 3 unique options
-- Session-only skin selector
-- Generated background, player, and slime asset integration
-- Shape fallback rendering when images are unavailable
-- Canvas masking for sprites with non-transparent image backgrounds
-- Lightweight hit flash and pickup feedback effects
-- Dash / tumble movement on `Space`
-- Dash cooldown, active duration, last-faced fallback direction, arena clamping, and dash invulnerability
-- Dash readiness / cooldown readout in the HUD
-- Game shell copy now reflects dash controls
+- Landing screen and in-run shell
+
+### Core Combat
+
+- Movement, dash, and pause/restart flow
+- Auto-fire and projectile combat
+- Enemy damage, deaths, score, and game over
+- Rune drops, collection, and magnet effect
+
+### Stage Flow
+
+- Stage-based wave pacing
+- Stage clear reward screen
+- Upgrade selection
+- Between-stage market
+- Local best-run tracking
+
+### Class / Weapon Layer
+
+- Adventurer, Mage, Ranger, Knight
+- Class specials
+- Five weapons with distinct fire behavior
+- Run-based weapon leveling through market purchases
+
+### Enemy / Boss Layer
+
+- Normal enemy unlock pacing: slime, bat, brute, spitter, shade
+- Rotating bosses: Elder Treant, Moonfang Alpha, Crystal Wyrm
+- Distinct boss attack identities and boss HUD
+
+### Presentation / UX
+
+- Responsive menu and in-run shell
+- Asset-backed sprites, backgrounds, VFX, and UI banners with fallbacks
+- Lightweight hit feedback, shake, pulses, and rune sparkle
+- Keyboard shortcuts for stage clear, upgrade, and market flow
+- Optional SFX and music support with local settings
 
 ## Verified
 
 - `npm run build` passes
-- Earlier smoke verification recorded successful `npm run dev -- --host 127.0.0.1 --port 4173`
-- Recovery pass on 2026-04-26 reran `git status` and `npm run build` successfully
+- Dev server startup is verified
+- Static Vite output is ready for Vercel-style deployment
 
-## Not Yet Verified
+## Still Recommended Before Public Release
 
-- Full manual browser playtest checklist is still incomplete in the recorded docs
-- Dash behavior has not been documented as manually browser-tested in the current record
+- Full manual browser playtest across the complete run loop
+- Hands-on balance tuning across early stages, first market, and bosses
+- Final check with actual audio files present
+- Vercel smoke test after the first deploy
 
-## Next
+## Next Recommended Work
 
-- Class-based Adventurer / Mage stat baselines
-- Manual playtest and tuning pass
-- Sound effects
-- True transparent asset cleanup
-- Deployment
+1. Run a full manual playtest pass and tune balance from stages 1 to 15
+2. Add any missing final audio files and test fallback vs. live playback
+3. Deploy to Vercel and run the smoke checklist
+4. Decide whether to pursue permanent progression or mobile packaging later

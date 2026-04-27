@@ -8,28 +8,28 @@ import type { GameState, Viewport } from '../types/game'
 
 function getDashStatus(state: GameState) {
   if (state.player.dashDurationRemaining > 0) {
-    return 'Dash Active'
+    return 'Dash: Active'
   }
 
   if (state.player.dashCooldownRemaining > 0) {
-    return `Dash ${state.player.dashCooldownRemaining.toFixed(1)}s`
+    return `Dash: ${state.player.dashCooldownRemaining.toFixed(1)}s`
   }
 
-  return 'Dash Ready'
+  return 'Dash: Ready'
 }
 
 function getSpecialStatus(state: GameState) {
   if (!state.player.specialPowerId) {
-    return 'Special Pending'
+    return 'Special: Pending'
   }
 
   const specialName = SPECIAL_POWER_CONFIG[state.player.specialPowerId].name
 
   if (state.player.specialCooldownRemaining > 0) {
-    return `${specialName} ${state.player.specialCooldownRemaining.toFixed(1)}s`
+    return `${specialName}: ${state.player.specialCooldownRemaining.toFixed(1)}s`
   }
 
-  return `${specialName} Ready`
+  return `${specialName}: Ready`
 }
 
 function getActiveBoss(state: GameState) {
@@ -49,6 +49,30 @@ function getBossAttackStatus(state: GameState) {
 
   if (boss.bossAttackState?.kind === 'thorn_shot') {
     return `Thorn Shot ${boss.bossAttackState.windupRemaining.toFixed(1)}s`
+  }
+
+  if (boss.bossAttackState?.kind === 'moonfang_lunge') {
+    return `Lunge ${boss.bossAttackState.windupRemaining.toFixed(1)}s`
+  }
+
+  if (boss.bossAttackState?.kind === 'crystal_shard_burst') {
+    return `Shard Burst ${boss.bossAttackState.windupRemaining.toFixed(1)}s`
+  }
+
+  if (boss.bossAttackState?.kind === 'crystal_line_blast') {
+    return `Crystal Beam ${boss.bossAttackState.windupRemaining.toFixed(1)}s`
+  }
+
+  if (boss.enemyKind === 'moonfang_alpha') {
+    if (boss.moonfangLungeDurationRemaining > 0) {
+      return `Lunge Active ${boss.moonfangLungeDurationRemaining.toFixed(1)}s`
+    }
+
+    return `Lunge ${boss.moonfangLungeCooldownRemaining.toFixed(1)}s`
+  }
+
+  if (boss.enemyKind === 'crystal_wyrm') {
+    return `Shards ${boss.crystalShardCooldownRemaining.toFixed(1)}s • Beam ${boss.crystalLineCooldownRemaining.toFixed(1)}s`
   }
 
   return `Slam ${boss.rootSlamCooldownRemaining.toFixed(1)}s • Thorns ${boss.thornShotCooldownRemaining.toFixed(1)}s`
@@ -128,16 +152,16 @@ function drawInfoStrip(
   const activeBoss = getActiveBoss(state)
   const primaryStatus =
     state.phase === 'market'
-      ? `Market open • Continue to Stage ${state.marketState.pendingWaveNumber ?? state.wave.number + 1}`
+      ? `Market open • Stage ${state.marketState.pendingWaveNumber ?? state.wave.number + 1} next`
       : activeBoss
         ? `${activeBoss.name} active`
-        : `Timer ${state.wave.timeRemaining.toFixed(1)}s`
+        : `Stage timer ${state.wave.timeRemaining.toFixed(1)}s`
   const remainingLabel = state.wave.isBossStage
-    ? `Enemies Remaining ${state.enemies.length}`
-    : `Enemies Remaining ${state.enemies.length}/${state.wave.enemyCount}`
+    ? `Enemies left ${state.enemies.length}`
+    : `Enemies left ${state.enemies.length}/${state.wave.enemyCount}`
   const topEntries = [
     `Class ${PLAYER_CLASS_CONFIG[state.player.playerClass].label}`,
-    `Weapon ${WEAPON_CONFIG[state.player.currentWeaponId].name} (${WEAPON_CONFIG[state.player.currentWeaponId].traitTags[0]})`,
+    `Weapon ${WEAPON_CONFIG[state.player.currentWeaponId].name} Lv ${Math.max(1, state.player.weaponLevels[state.player.currentWeaponId] ?? 0)} (${WEAPON_CONFIG[state.player.currentWeaponId].traitTags[0]})`,
     remainingLabel,
     primaryStatus,
   ]

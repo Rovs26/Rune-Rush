@@ -28,8 +28,34 @@ const howToPlayItems = [
   { label: 'Move', value: 'WASD or arrows' },
   { label: 'Dash', value: 'Space through danger' },
   { label: 'Special', value: 'E for class power when available' },
-  { label: 'Loop', value: 'Clear waves, draft 1 upgrade' },
+  { label: 'Loop', value: 'Clear stages, draft 1 upgrade' },
 ]
+
+const classCardMeta: Record<
+  PlayerSkin,
+  { role: string; strength: string; weakness: string }
+> = {
+  adventurer: {
+    role: 'All-round striker',
+    strength: 'Fast dash reset',
+    weakness: 'No extreme damage spike',
+  },
+  mage: {
+    role: 'Arcane glass cannon',
+    strength: 'High projectile damage',
+    weakness: 'Lower health pool',
+  },
+  ranger: {
+    role: 'Swift skirmisher',
+    strength: 'Fast shots and movement',
+    weakness: 'Lower damage per hit',
+  },
+  knight: {
+    role: 'Frontline tank',
+    strength: 'High health and guard',
+    weakness: 'Slower movement pace',
+  },
+}
 
 type LandingScreenProps = {
   onStart: () => void
@@ -105,47 +131,6 @@ function WeaponTraitTags({ weaponId }: { weaponId: WeaponId }) {
   )
 }
 
-function getClassSummary(playerClass: PlayerSkin) {
-  const config = PLAYER_CLASS_CONFIG[playerClass]
-  const special = config.specialPowerId
-    ? SPECIAL_POWER_CONFIG[config.specialPowerId]
-    : null
-
-  if (playerClass === 'mage') {
-    return [
-      `${config.maxHealth} health`,
-      '+35% projectile damage',
-      `${Math.round((config.magnetRadiusMultiplier - 1) * 100)}% wider rune pull`,
-      special?.name ?? 'Special power pending',
-    ]
-  }
-
-  if (playerClass === 'ranger') {
-    return [
-      `${config.maxHealth} health`,
-      '+12% move speed',
-      'Fast fire rate, lower shot damage',
-      special?.name ?? 'Special power pending',
-    ]
-  }
-
-  if (playerClass === 'knight') {
-    return [
-      `${config.maxHealth} health`,
-      'Slow movement, steadier attack rhythm',
-      'Reduced contact damage taken',
-      special?.name ?? 'Special power pending',
-    ]
-  }
-
-  return [
-    `${config.maxHealth} health`,
-    'Balanced move and fire rhythm',
-    `${Math.round((1 - config.dashCooldownMultiplier) * 100)}% shorter dash cooldown`,
-    special?.name ?? 'Special power pending',
-  ]
-}
-
 export function LandingScreen({ onStart }: LandingScreenProps) {
   const [selectedClass, setSelectedClassState] = useState<PlayerSkin>(() =>
     getSelectedPlayerSkin(),
@@ -161,6 +146,10 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
 
   const selectedClassConfig = PLAYER_CLASS_CONFIG[selectedClass]
   const defaultWeapon = WEAPON_CONFIG[DEFAULT_WEAPON_ID]
+  const selectedClassMeta = classCardMeta[selectedClass]
+  const selectedSpecialName = selectedClassConfig.specialPowerId
+    ? SPECIAL_POWER_CONFIG[selectedClassConfig.specialPowerId].name
+    : 'No special yet'
 
   return (
     <main className="relative isolate overflow-hidden">
@@ -169,209 +158,247 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
 
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-4 py-6 sm:px-6 md:px-8 lg:px-10 xl:px-12">
         <section className="rr-panel-strong p-5 sm:p-7 md:p-8 lg:p-10">
-          <div className="flex flex-col gap-8 lg:flex-row lg:items-start lg:justify-between">
-            <div className="max-w-3xl">
-              <div className="rr-chip">
-                <span className="h-2 w-2 rounded-full bg-rune shadow-[0_0_12px_rgba(111,228,207,0.65)]" />
-                Flat arcane forest run
-              </div>
-
-              <div className="mt-7 flex flex-col gap-4 sm:flex-row sm:items-start md:gap-5">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="flex h-16 w-16 items-center justify-center rounded-[24px] border border-white/12 bg-[#101a25] shadow-aura">
                 <img
                   src="/rune-mark.svg"
                   alt="Rune Rush emblem"
-                  className="h-18 w-18 rounded-[28px] border border-white/12 bg-[#101a25] p-4 shadow-aura"
+                  className="h-9 w-9"
                 />
-
-                <div className="space-y-4">
-                  <p className="text-sm uppercase tracking-[0.42em] text-rune/82">
-                    Rune Rush
-                  </p>
-                  <h1 className="max-w-3xl text-[2.35rem] leading-[0.95] text-white sm:text-5xl md:text-6xl xl:text-[4.8rem]">
-                    Hold the clearing.
-                    <br />
-                    Shape the run.
-                  </h1>
-                  <p className="max-w-2xl text-base leading-7 text-mist/76 md:text-lg">
-                    Survive the slime rush, gather runes, and keep drafting
-                    just enough power to stay ahead.
-                  </p>
-                </div>
+              </div>
+              <div>
+                <p className="text-xs uppercase tracking-[0.38em] text-rune/82">
+                  Rune Rush
+                </p>
+                <h1 className="mt-2 text-4xl leading-none text-white sm:text-5xl md:text-6xl">
+                  Enter the Clearing
+                </h1>
               </div>
             </div>
 
-            <div className="rr-panel w-full max-w-none px-5 py-5 lg:max-w-[340px]">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
-                  Best Run
-                </p>
-                <div className="flex flex-col gap-2 sm:flex-row">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextMuted = !isSfxMuted
-                      setSfxMuted(nextMuted)
-                      setIsSfxMutedState(nextMuted)
-                    }}
-                    className="rr-button-secondary w-full px-4 py-2 text-xs sm:w-auto"
-                  >
-                    {isSfxMuted ? 'SFX Off' : 'SFX On'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextMuted = !isMusicMuted
-                      setMusicMuted(nextMuted)
-                      setIsMusicMutedState(nextMuted)
-                    }}
-                    className="rr-button-secondary w-full px-4 py-2 text-xs sm:w-auto"
-                  >
-                    {isMusicMuted ? 'Music Off' : 'Music On'}
-                  </button>
-                </div>
-              </div>
-
-              {bestRun ? (
-                <div className="mt-4 space-y-3">
-                  <div className="rr-metric">
-                    <span className="text-sm text-mist/72">Score</span>
-                    <span className="font-semibold text-white">
-                      {bestRun.score}
-                    </span>
-                  </div>
-                  <div className="rr-metric">
-                    <span className="text-sm text-mist/72">Wave</span>
-                    <span className="font-semibold text-white">
-                      {bestRun.wave}
-                    </span>
-                  </div>
-                  <div className="rr-metric">
-                    <span className="text-sm text-mist/72">Class</span>
-                    <span className="font-semibold text-white">
-                      {PLAYER_CLASS_CONFIG[bestRun.playerClass].label}
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-4 text-sm leading-6 text-mist/72">
-                  No run etched yet. Start one and survive long enough to mark
-                  the board.
-                </p>
-              )}
-
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => {
-                  if (!bestRun) {
-                    return
-                  }
-
-                  if (window.confirm('Clear your local best run?')) {
-                    clearBestRun()
-                    setBestRun(null)
-                  }
+                  const nextMuted = !isSfxMuted
+                  setSfxMuted(nextMuted)
+                  setIsSfxMutedState(nextMuted)
                 }}
-                className="rr-button-secondary mt-5 w-full"
+                className="rr-button-secondary w-full px-4 py-2 text-xs sm:w-auto"
               >
-                Reset Best Run
+                {isSfxMuted ? 'SFX Off' : 'SFX On'}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMuted = !isMusicMuted
+                  setMusicMuted(nextMuted)
+                  setIsMusicMutedState(nextMuted)
+                }}
+                className="rr-button-secondary w-full px-4 py-2 text-xs sm:w-auto"
+              >
+                {isMusicMuted ? 'Music Off' : 'Music On'}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-7 grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_330px]">
+            <div className="space-y-5">
+              <div className="max-w-3xl space-y-3">
+                <div className="rr-chip">Dark forest arcade roguelite</div>
+                <p className="text-base leading-7 text-mist/76 md:text-lg">
+                  Pick a class, hold the arena, and push a cleaner build deeper
+                  into the run.
+                </p>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+                <article className="rr-menu-card p-5 sm:p-6">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
+                        Selected Class
+                      </p>
+                      <h2 className="mt-2 text-3xl text-white">
+                        {selectedClassConfig.label}
+                      </h2>
+                    </div>
+                    <div className="rr-chip">{selectedClassMeta.role}</div>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="rr-chip">{selectedSpecialName}</div>
+                    <div className="rr-chip">{defaultWeapon.name}</div>
+                  </div>
+
+                  <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                    <div className="rr-menu-stat">
+                      <span className="text-[11px] uppercase tracking-[0.28em] text-rune/76">
+                        Strength
+                      </span>
+                      <p className="mt-2 text-sm leading-6 text-white">
+                        {selectedClassMeta.strength}
+                      </p>
+                    </div>
+                    <div className="rr-menu-stat">
+                      <span className="text-[11px] uppercase tracking-[0.28em] text-rune/76">
+                        Weakness
+                      </span>
+                      <p className="mt-2 text-sm leading-6 text-white">
+                        {selectedClassMeta.weakness}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 rounded-[22px] border border-white/10 bg-[#0c151f] p-4">
+                    <div className="flex items-start gap-4">
+                      <WeaponIconBadge weaponId={DEFAULT_WEAPON_ID} />
+                      <div className="min-w-0 flex-1 space-y-3">
+                        <div>
+                          <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                            Starting weapon
+                          </p>
+                          <h3 className="mt-2 text-lg text-white">
+                            {defaultWeapon.name}
+                          </h3>
+                          <p className="mt-2 text-sm leading-6 text-mist/72">
+                            {defaultWeapon.description}
+                          </p>
+                        </div>
+                        <WeaponTraitTags weaponId={DEFAULT_WEAPON_ID} />
+                      </div>
+                    </div>
+                  </div>
+                </article>
+
+                <article className="rr-action-card p-5 sm:p-6">
+                  <div>
+                    <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
+                      Play
+                    </p>
+                    <h2 className="mt-2 text-3xl text-white">Start a new run</h2>
+                    <p className="mt-3 text-sm leading-6 text-mist/72">
+                      Class choice persists until you change it again.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMusicTrack('battle')
+                      onStart()
+                    }}
+                    className="rr-hero-play mt-6 w-full"
+                  >
+                    Play
+                  </button>
+                </article>
+              </div>
+            </div>
+
+            <div className="grid gap-4">
+              <article className="rr-menu-card p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
+                    Best Run
+                  </p>
+                  <div className="rr-chip">Local save</div>
+                </div>
+
+                {bestRun ? (
+                  <div className="mt-4 grid gap-3">
+                    <div className="rr-metric">
+                      <span className="text-sm text-mist/72">Score</span>
+                      <span className="font-semibold text-white">
+                        {bestRun.score}
+                      </span>
+                    </div>
+                    <div className="rr-metric">
+                      <span className="text-sm text-mist/72">Stage</span>
+                      <span className="font-semibold text-white">
+                        {bestRun.wave}
+                      </span>
+                    </div>
+                    <div className="rr-metric">
+                      <span className="text-sm text-mist/72">Class</span>
+                      <span className="font-semibold text-white">
+                        {PLAYER_CLASS_CONFIG[bestRun.playerClass].label}
+                      </span>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-4 text-sm leading-6 text-mist/72">
+                    No best run saved yet.
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!bestRun) {
+                      return
+                    }
+
+                    if (window.confirm('Clear your local best run?')) {
+                      clearBestRun()
+                      setBestRun(null)
+                    }
+                  }}
+                  className="rr-button-secondary mt-5 w-full"
+                >
+                  Reset Best Run
+                </button>
+              </article>
+
+              <article className="rr-menu-card p-5">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
+                    How to Play
+                  </p>
+                  <div className="rr-chip">Quick read</div>
+                </div>
+                <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                  {howToPlayItems.map((item) => (
+                    <div
+                      key={item.label}
+                      className="rr-menu-stat min-h-[78px] justify-center"
+                    >
+                      <span className="text-[11px] uppercase tracking-[0.28em] text-rune/76">
+                        {item.label}
+                      </span>
+                      <p className="mt-2 text-sm leading-6 text-white">
+                        {item.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </article>
             </div>
           </div>
         </section>
 
-        <section className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-          <article className="rr-panel px-5 py-5 sm:px-6 sm:py-6">
-            <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
-              Start Game
-            </p>
-            <h2 className="mt-3 text-3xl text-white">Enter the clearing</h2>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-mist/72">
-              Start with your selected class, kite the wave, and push for a
-              better score than your last best run.
-            </p>
-
-            <div className="mt-5 flex flex-wrap gap-2">
-              <div className="rr-chip">{selectedClassConfig.label}</div>
-              <div className="rr-chip">
-                {selectedClassConfig.specialPowerId
-                  ? SPECIAL_POWER_CONFIG[selectedClassConfig.specialPowerId].name
-                  : 'Special pending'}
-              </div>
-              <div className="rr-chip">{WEAPON_CONFIG[DEFAULT_WEAPON_ID].name}</div>
-            </div>
-
-            <p className="mt-4 text-sm leading-6 text-mist/72">
-              Weapon scaffolding is live, but each fresh run still opens with{' '}
-              {defaultWeapon.name}.
-            </p>
-
-            <div className="mt-5 rounded-[24px] border border-white/10 bg-[#0c151f] p-4">
-              <div className="flex items-start gap-4">
-                <WeaponIconBadge weaponId={DEFAULT_WEAPON_ID} />
-                <div className="min-w-0 flex-1 space-y-3">
-                  <div>
-                    <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
-                      Starting weapon
-                    </p>
-                    <h3 className="mt-2 text-lg text-white">
-                      {defaultWeapon.name}
-                    </h3>
-                    <p className="mt-2 text-sm leading-6 text-mist/72">
-                      {defaultWeapon.description}
-                    </p>
-                  </div>
-                  <WeaponTraitTags weaponId={DEFAULT_WEAPON_ID} />
-                </div>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => {
-                setMusicTrack('battle')
-                onStart()
-              }}
-              className="rr-button-primary mt-6 w-full sm:w-auto"
-            >
-              Start Game
-            </button>
-          </article>
-
-          <article className="rr-panel px-5 py-5 sm:px-6 sm:py-6">
-            <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
-              How to Play
-            </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              {howToPlayItems.map((item) => (
-                <div key={item.label} className="rr-metric min-h-[76px] flex-col items-start justify-center gap-1">
-                  <span className="text-xs uppercase tracking-[0.24em] text-rune/78">
-                    {item.label}
-                  </span>
-                  <span className="text-sm leading-6 text-white">
-                    {item.value}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </article>
-
-          <article className="rr-panel px-5 py-5 sm:px-6 sm:py-6 lg:col-span-2">
-            <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-              <div>
-                <p className="text-sm uppercase tracking-[0.34em] text-rune/82">
-                  Classes
-                </p>
-                <h2 className="mt-2 text-2xl text-white">Choose your opener</h2>
-              </div>
-              <p className="text-sm leading-6 text-mist/72">
-                Class choice persists for this session and applies on start or
-                restart.
+        <section className="mt-6">
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs uppercase tracking-[0.34em] text-rune/82">
+                Classes
               </p>
+              <h2 className="mt-2 text-2xl text-white sm:text-3xl">
+                Choose a class
+              </h2>
             </div>
+            <p className="text-sm leading-6 text-mist/70">
+              Compare the opener, then lock the one you want to carry into the
+              next run.
+            </p>
+          </div>
 
-            <div className="mt-5 grid gap-4 md:grid-cols-2 2xl:grid-cols-4">
-              {(['adventurer', 'mage', 'ranger', 'knight'] as const).map((playerClass) => {
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            {(['adventurer', 'mage', 'ranger', 'knight'] as const).map(
+              (playerClass) => {
                 const classConfig = PLAYER_CLASS_CONFIG[playerClass]
+                const classMeta = classCardMeta[playerClass]
                 const isActive = selectedClass === playerClass
 
                 return (
@@ -382,29 +409,58 @@ export function LandingScreen({ onStart }: LandingScreenProps) {
                       setSelectedPlayerSkin(playerClass)
                       setSelectedClassState(playerClass)
                     }}
-                    className={`rr-toggle min-h-[190px] lg:min-h-[210px] ${isActive ? 'rr-toggle-active' : ''}`}
+                    className={`rr-class-card ${
+                      isActive ? 'rr-class-card-active' : ''
+                    }`}
                   >
-                    <div>
-                      <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
-                        {classConfig.label}
-                      </p>
-                      <h3 className="mt-3 text-2xl text-white">
-                        {classConfig.specialPowerId
-                          ? SPECIAL_POWER_CONFIG[classConfig.specialPowerId].name
-                          : 'Special Pending'}
-                      </h3>
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <p className="text-xs uppercase tracking-[0.28em] text-rune/78">
+                          {classMeta.role}
+                        </p>
+                        <h3 className="mt-3 text-3xl text-white">
+                          {classConfig.label}
+                        </h3>
+                      </div>
+                      {isActive ? <div className="rr-chip">Selected</div> : null}
                     </div>
 
-                    <div className="mt-5 space-y-2 text-sm leading-6 text-mist/76">
-                      {getClassSummary(playerClass).map((line) => (
-                        <p key={line}>{line}</p>
-                      ))}
+                    <div className="mt-5 space-y-4">
+                      <div className="rr-menu-stat">
+                        <span className="text-[11px] uppercase tracking-[0.28em] text-rune/76">
+                          Special
+                        </span>
+                        <p className="mt-2 text-sm leading-6 text-white">
+                          {classConfig.specialPowerId
+                            ? SPECIAL_POWER_CONFIG[classConfig.specialPowerId].name
+                            : 'No special yet'}
+                        </p>
+                      </div>
+
+                      <div className="grid gap-3">
+                        <div className="rr-menu-stat">
+                          <span className="text-[11px] uppercase tracking-[0.28em] text-rune/76">
+                            Strength
+                          </span>
+                          <p className="mt-2 text-sm leading-6 text-white">
+                            {classMeta.strength}
+                          </p>
+                        </div>
+                        <div className="rr-menu-stat">
+                          <span className="text-[11px] uppercase tracking-[0.28em] text-rune/76">
+                            Weakness
+                          </span>
+                          <p className="mt-2 text-sm leading-6 text-white">
+                            {classMeta.weakness}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </button>
                 )
-              })}
-            </div>
-          </article>
+              },
+            )}
+          </div>
         </section>
       </div>
     </main>

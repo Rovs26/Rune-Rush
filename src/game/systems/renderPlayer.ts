@@ -3,8 +3,13 @@ import {
   PLAYER_CONFIG,
   SPECIAL_POWER_CONFIG,
   SPRITE_RENDER_CONFIG,
+  VFX_RENDER_CONFIG,
 } from '../core/gameConfig'
-import { getGameImage, getPlayerImageKey } from '../core/assets'
+import {
+  getGameImage,
+  getPlayerImageKey,
+  getSpecialEffectImageKey,
+} from '../core/assets'
 import { PLAYER_VISUALS } from '../entities/player'
 import type { PlayerState, Vector2 } from '../types/game'
 
@@ -45,6 +50,25 @@ function drawPlayerSprite(
     drawWidth,
     drawHeight,
   )
+  context.restore()
+}
+
+function drawEffectSprite(
+  context: CanvasRenderingContext2D,
+  sprite: HTMLImageElement,
+  position: Vector2,
+  width: number,
+  height: number,
+  alpha: number,
+  rotationRadians = 0,
+) {
+  context.save()
+  context.translate(position.x, position.y)
+  context.rotate(rotationRadians)
+  context.globalAlpha = alpha
+  context.imageSmoothingEnabled = true
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(sprite, -width / 2, -height / 2, width, height)
   context.restore()
 }
 
@@ -114,6 +138,21 @@ function drawDashEffect(
     x: player.position.x - direction.x * trailDistance,
     y: player.position.y - direction.y * trailDistance,
   }
+  const afterimage = getGameImage('effect_dash_afterimage')
+
+  if (afterimage) {
+    const rotation = Math.atan2(direction.y, direction.x)
+    const size = player.radius * VFX_RENDER_CONFIG.dashAfterimage.scale
+    drawEffectSprite(
+      context,
+      afterimage,
+      trailPosition,
+      size,
+      size,
+      VFX_RENDER_CONFIG.dashAfterimage.alpha * (0.45 + strength * 0.65),
+      rotation,
+    )
+  }
 
   context.save()
   context.fillStyle = `rgba(111, 228, 207, ${0.08 + strength * 0.2})`
@@ -152,7 +191,46 @@ function drawSpecialPowerEffect(
     return
   }
 
+  if (player.specialPowerId === 'arrow_volley') {
+    return
+  }
+
   const specialConfig = SPECIAL_POWER_CONFIG[player.specialPowerId]
+  const effectSprite = getGameImage(getSpecialEffectImageKey(player.playerClass))
+  const facingMagnitude = Math.hypot(
+    player.facingDirection.x,
+    player.facingDirection.y,
+  )
+  const facingDirection =
+    facingMagnitude > 0
+      ? {
+          x: player.facingDirection.x / facingMagnitude,
+          y: player.facingDirection.y / facingMagnitude,
+        }
+      : { x: 0, y: -1 }
+  const effectRotation =
+    Math.atan2(facingDirection.y, facingDirection.x) +
+    VFX_RENDER_CONFIG.special.rotationOffset
+
+  if (effectSprite) {
+    const baseSize =
+      player.specialPowerId === 'rune_burst'
+        ? (specialConfig.radius ?? player.radius * 4.2) * 2
+        : player.radius * VFX_RENDER_CONFIG.special.scale
+    const drawSize = baseSize * (0.72 + (1 - strength) * 0.34)
+    const alpha =
+      VFX_RENDER_CONFIG.special.alpha * (0.48 + strength * 0.72)
+
+    drawEffectSprite(
+      context,
+      effectSprite,
+      player.position,
+      drawSize,
+      drawSize,
+      alpha,
+      effectRotation,
+    )
+  }
 
   if (player.specialPowerId === 'rune_burst') {
     const radius = (specialConfig.radius ?? player.radius * 4) * (0.22 + (1 - strength) * 0.78)
@@ -165,56 +243,6 @@ function drawSpecialPowerEffect(
     context.stroke()
     context.restore()
 
-    return
-  }
-
-  if (player.specialPowerId === 'arrow_volley') {
-    const facingMagnitude = Math.hypot(
-      player.facingDirection.x,
-      player.facingDirection.y,
-    )
-    const baseDirection =
-      facingMagnitude > 0
-        ? {
-            x: player.facingDirection.x / facingMagnitude,
-            y: player.facingDirection.y / facingMagnitude,
-          }
-        : { x: 0, y: -1 }
-    const baseAngle = Math.atan2(baseDirection.y, baseDirection.x)
-    const spread = specialConfig.spreadRadians ?? 0
-    const projectileCount = specialConfig.projectileCount ?? 5
-    const rayLength = player.radius * (1.8 + (1 - strength) * 2.1)
-
-    context.save()
-    context.strokeStyle = specialConfig.accentColor.replace(
-      '0.88',
-      `${0.18 + strength * 0.44}`,
-    )
-    context.lineWidth = 3
-    context.lineCap = 'round'
-
-    for (let index = 0; index < projectileCount; index += 1) {
-      const spreadOffset =
-        projectileCount <= 1
-          ? 0
-          : (index / (projectileCount - 1) - 0.5) * spread
-      const angle = baseAngle + spreadOffset
-      const inner = player.radius * 0.92
-      const outer = inner + rayLength
-
-      context.beginPath()
-      context.moveTo(
-        player.position.x + Math.cos(angle) * inner,
-        player.position.y + Math.sin(angle) * inner,
-      )
-      context.lineTo(
-        player.position.x + Math.cos(angle) * outer,
-        player.position.y + Math.sin(angle) * outer,
-      )
-      context.stroke()
-    }
-
-    context.restore()
     return
   }
 

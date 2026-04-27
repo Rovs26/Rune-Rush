@@ -4,13 +4,24 @@ import type {
   GamePhase,
   MarketOffer,
   MarketReason,
+  PlayerClass,
   UpgradeChoice,
   UpgradeId,
   UpgradeLevels,
   WeaponId,
+  WeaponLevels,
 } from '../types/game'
 
 const BEST_RUN_STORAGE_KEY = 'rune-rush.best-run'
+
+function isPlayerClass(value: unknown): value is PlayerClass {
+  return (
+    value === 'adventurer' ||
+    value === 'mage' ||
+    value === 'ranger' ||
+    value === 'knight'
+  )
+}
 
 function loadBestRun(): BestRunRecord | null {
   if (typeof window === 'undefined') {
@@ -29,8 +40,7 @@ function loadBestRun(): BestRunRecord | null {
     if (
       typeof parsedValue.score !== 'number' ||
       typeof parsedValue.wave !== 'number' ||
-      (parsedValue.playerClass !== 'adventurer' &&
-        parsedValue.playerClass !== 'mage')
+      !isPlayerClass(parsedValue.playerClass)
     ) {
       return null
     }
@@ -65,6 +75,7 @@ function persistBestRun(bestRun: BestRunRecord | null) {
 export type GameUiSnapshot = {
   phase: GamePhase
   currentWave: number
+  totalRunesCollected: number
   pendingWaveNumber: number | null
   upgradeChoices: UpgradeChoice[]
   marketOffers: MarketOffer[]
@@ -73,8 +84,10 @@ export type GameUiSnapshot = {
   marketRerollCost: number
   upgradeLevels: UpgradeLevels
   bestRun: BestRunRecord | null
+  score: number
   currentRunes: number
   currentWeaponId: WeaponId
+  weaponLevels: WeaponLevels
   statSummary: {
     moveSpeed: number
     fireCooldown: number
@@ -90,6 +103,7 @@ let currentBestRun: BestRunRecord | null = loadBestRun()
 let currentSnapshot: GameUiSnapshot = {
   phase: 'playing',
   currentWave: 1,
+  totalRunesCollected: 0,
   pendingWaveNumber: null,
   upgradeChoices: [],
   marketOffers: [],
@@ -98,8 +112,16 @@ let currentSnapshot: GameUiSnapshot = {
   marketRerollCost: 0,
   upgradeLevels: createUpgradeLevels(),
   bestRun: currentBestRun,
+  score: 0,
   currentRunes: 0,
   currentWeaponId: 'rune_bolt',
+  weaponLevels: {
+    rune_bolt: 1,
+    arcane_wand: 0,
+    twin_daggers: 0,
+    spirit_bow: 0,
+    fire_orb: 0,
+  },
   statSummary: {
     moveSpeed: 0,
     fireCooldown: 0,
@@ -110,6 +132,7 @@ let currentSnapshot: GameUiSnapshot = {
 }
 
 let pendingUpgradeSelection: UpgradeId | null = null
+let pendingStageClearContinue = false
 let pendingMarketContinue = false
 let pendingMarketPurchase: string | null = null
 let pendingMarketReroll = false
@@ -166,6 +189,10 @@ export function submitUpgradeSelection(upgradeId: UpgradeId) {
   pendingUpgradeSelection = upgradeId
 }
 
+export function submitStageClearContinue() {
+  pendingStageClearContinue = true
+}
+
 export function submitMarketContinue() {
   pendingMarketContinue = true
 }
@@ -182,6 +209,12 @@ export function consumeUpgradeSelection() {
   const selection = pendingUpgradeSelection
   pendingUpgradeSelection = null
   return selection
+}
+
+export function consumeStageClearContinue() {
+  const shouldContinue = pendingStageClearContinue
+  pendingStageClearContinue = false
+  return shouldContinue
 }
 
 export function consumeMarketContinue() {
@@ -204,6 +237,10 @@ export function consumeMarketReroll() {
 
 export function clearPendingUpgradeSelection() {
   pendingUpgradeSelection = null
+}
+
+export function clearPendingStageClearContinue() {
+  pendingStageClearContinue = false
 }
 
 export function clearPendingMarketContinue() {

@@ -1,3 +1,5 @@
+import { getGameImage } from '../core/assets'
+import { VFX_RENDER_CONFIG } from '../core/gameConfig'
 import { PROJECTILE_VISUALS } from '../entities/projectile'
 import type { FeedbackEffectState, ProjectileState } from '../types/game'
 
@@ -39,6 +41,7 @@ export function renderProjectiles(
     const isArcaneNova = projectile.projectileKind === 'arcane_nova'
     const isArrowVolley = projectile.projectileKind === 'arrow_volley'
     const isBossThorn = projectile.projectileKind === 'boss_thorn'
+    const isCrystalShard = projectile.projectileKind === 'crystal_shard'
     const isSpitterSpore = projectile.projectileKind === 'spitter_spore'
     const glowColor = isFireOrb
       ? 'rgba(255, 153, 76, 0.4)'
@@ -54,6 +57,8 @@ export function renderProjectiles(
         ? 'rgba(231, 199, 107, 0.34)'
       : isBossThorn
         ? 'rgba(177, 214, 123, 0.34)'
+        : isCrystalShard
+          ? 'rgba(115, 214, 255, 0.34)'
         : isSpitterSpore
           ? 'rgba(157, 212, 122, 0.34)'
       : PROJECTILE_VISUALS.glow
@@ -71,6 +76,8 @@ export function renderProjectiles(
         ? '#e7c76b'
       : isBossThorn
         ? '#87a34e'
+        : isCrystalShard
+          ? '#73d6ff'
         : isSpitterSpore
           ? '#7cab5e'
         : PROJECTILE_VISUALS.fill
@@ -88,6 +95,8 @@ export function renderProjectiles(
         ? '#fff4ca'
       : isBossThorn
         ? '#eef7cf'
+        : isCrystalShard
+          ? '#f3fcff'
         : isSpitterSpore
           ? '#eef8db'
         : PROJECTILE_VISUALS.core
@@ -105,6 +114,8 @@ export function renderProjectiles(
         ? '#5e4615'
       : isBossThorn
         ? '#31411c'
+        : isCrystalShard
+          ? '#1d4258'
         : isSpitterSpore
           ? '#21351b'
         : '#fff6cf'
@@ -122,6 +133,8 @@ export function renderProjectiles(
         ? `rgba(255, 237, 187, ${0.52 + shimmer * 0.22})`
       : isBossThorn
         ? `rgba(177, 214, 123, ${0.52 + shimmer * 0.2})`
+        : isCrystalShard
+          ? `rgba(192, 245, 255, ${0.5 + shimmer * 0.2})`
         : isSpitterSpore
           ? `rgba(178, 226, 146, ${0.46 + shimmer * 0.2})`
       : `rgba(216, 229, 242, ${0.56 + shimmer * 0.24})`
@@ -144,8 +157,10 @@ export function renderProjectiles(
     context.save()
     context.strokeStyle = trailColor
     context.lineWidth = (
-      isBossThorn
+        isBossThorn
         ? 2.6
+        : isCrystalShard
+          ? 2.2
         : isSpitterSpore
           ? 2.3
           : isArrowVolley
@@ -168,6 +183,8 @@ export function renderProjectiles(
           projectile.radius *
           (isSpitterSpore
             ? 2.1
+            : isCrystalShard
+              ? 4.1
             : isArrowVolley
               ? 3.4
               : isFireOrb
@@ -184,6 +201,8 @@ export function renderProjectiles(
           projectile.radius *
           (isSpitterSpore
             ? 2.1
+            : isCrystalShard
+              ? 4.1
             : isArrowVolley
               ? 3.4
               : isFireOrb
@@ -211,6 +230,8 @@ export function renderProjectiles(
       projectile.radius *
         (isBossThorn
           ? 1.42
+          : isCrystalShard
+            ? 1.28
           : isSpitterSpore
             ? 1.5
           : isArrowVolley
@@ -243,6 +264,23 @@ export function renderProjectiles(
       context.lineTo(
         projectile.position.x + aimX * projectile.radius * 1.5,
         projectile.position.y + aimY * projectile.radius * 1.5,
+      )
+      context.stroke()
+      context.restore()
+    }
+
+    if (isCrystalShard) {
+      context.save()
+      context.strokeStyle = 'rgba(29, 66, 88, 0.82)'
+      context.lineWidth = 1.2
+      context.beginPath()
+      context.moveTo(
+        projectile.position.x - aimX * projectile.radius * 1.95,
+        projectile.position.y - aimY * projectile.radius * 1.95,
+      )
+      context.lineTo(
+        projectile.position.x + aimX * projectile.radius * 1.45,
+        projectile.position.y + aimY * projectile.radius * 1.45,
       )
       context.stroke()
       context.restore()
@@ -371,6 +409,30 @@ export function renderProjectiles(
       )
       const alpha = 1 - progress
       const pulseRadius = effect.radius * (0.28 + progress)
+      const fireOrbExplosion = getGameImage('effect_fire_orb_explosion')
+
+      if (fireOrbExplosion) {
+        const drawSize =
+          effect.radius *
+          VFX_RENDER_CONFIG.fireOrbExplosion.scale *
+          (0.7 + progress * 0.62)
+
+        context.save()
+        context.globalAlpha =
+          VFX_RENDER_CONFIG.fireOrbExplosion.alpha * (0.46 + alpha * 0.86)
+        context.imageSmoothingEnabled = true
+        context.imageSmoothingQuality = 'high'
+        context.translate(effect.position.x, effect.position.y)
+        context.rotate(progress * 0.55)
+        context.drawImage(
+          fireOrbExplosion,
+          -drawSize / 2,
+          -drawSize / 2,
+          drawSize,
+          drawSize,
+        )
+        context.restore()
+      }
 
       context.save()
       context.fillStyle = `rgba(255, 153, 76, ${0.08 + alpha * 0.14})`

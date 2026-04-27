@@ -38,6 +38,10 @@ function scaleVector(vector: Vector2, scalar: number) {
   }
 }
 
+function getDistance(vector: Vector2) {
+  return Math.hypot(vector.x, vector.y)
+}
+
 function getSeparationVector(enemy: EnemyState, enemies: EnemyState[]) {
   return enemies.reduce<Vector2>(
     (separation, otherEnemy) => {
@@ -152,38 +156,72 @@ function createThornSpread(
   return projectiles
 }
 
-function createSpitterSpore(
+function createCrystalShardBurst(
   enemy: EnemyState,
-  player: PlayerState,
-  projectileId: number,
+  startProjectileId: number,
 ) {
-  const direction = normalizeVector({
-    x: player.position.x - enemy.position.x,
-    y: player.position.y - enemy.position.y,
-  })
-  const spawnDistance = enemy.radius * 1.05
-  const spawnDirection =
-    direction.x === 0 && direction.y === 0 ? { x: 0, y: 1 } : direction
+  const projectiles: ProjectileState[] = []
+  const projectileCount = BOSS_ATTACK_CONFIG.crystalShardBurst.projectileCount
+  const spawnDistance = enemy.radius * 0.96
 
-  return createProjectile(
-    projectileId,
-    {
-      x: enemy.position.x + spawnDirection.x * spawnDistance,
-      y: enemy.position.y + spawnDirection.y * spawnDistance,
-    },
-    spawnDirection,
-    SPITTER_CONFIG.projectileDamage,
-    {
-      owner: 'enemy',
-      projectileKind: 'spitter_spore',
-      speedMultiplier: SPITTER_CONFIG.projectileSpeedMultiplier,
-      lifetimeMultiplier: SPITTER_CONFIG.projectileLifetimeMultiplier,
-      radiusMultiplier: SPITTER_CONFIG.projectileRadiusMultiplier,
-    },
-  )
+  for (let index = 0; index < projectileCount; index += 1) {
+    const angle = (index / projectileCount) * Math.PI * 2
+    const direction = {
+      x: Math.cos(angle),
+      y: Math.sin(angle),
+    }
+
+    projectiles.push(
+      createProjectile(
+        startProjectileId + index,
+        {
+          x: enemy.position.x + direction.x * spawnDistance,
+          y: enemy.position.y + direction.y * spawnDistance,
+        },
+        direction,
+        BOSS_ATTACK_CONFIG.crystalShardBurst.damage,
+        {
+          owner: 'boss',
+          projectileKind: 'crystal_shard',
+          speedMultiplier:
+            BOSS_ATTACK_CONFIG.crystalShardBurst.projectileSpeedMultiplier,
+          lifetimeMultiplier:
+            BOSS_ATTACK_CONFIG.crystalShardBurst.projectileLifetimeMultiplier,
+          radiusMultiplier:
+            BOSS_ATTACK_CONFIG.crystalShardBurst.projectileRadiusMultiplier,
+        },
+      ),
+    )
+  }
+
+  return projectiles
 }
 
-function updateBossEnemy(
+function isPlayerInsideLineAttack(
+  player: PlayerState,
+  origin: Vector2,
+  direction: Vector2,
+  range: number,
+  width: number,
+) {
+  const toPlayer = {
+    x: player.position.x - origin.x,
+    y: player.position.y - origin.y,
+  }
+  const forwardDistance = toPlayer.x * direction.x + toPlayer.y * direction.y
+
+  if (forwardDistance < 0 || forwardDistance > range + player.radius) {
+    return false
+  }
+
+  const perpendicularDistance = Math.abs(
+    toPlayer.x * direction.y - toPlayer.y * direction.x,
+  )
+
+  return perpendicularDistance <= width + player.radius
+}
+
+function updateElderTreantBoss(
   enemy: EnemyState,
   player: PlayerState,
   deltaTime: number,
@@ -217,8 +255,7 @@ function updateBossEnemy(
         const dx = player.position.x - enemy.position.x
         const dy = player.position.y - enemy.position.y
         const distance = Math.hypot(dx, dy)
-        const hitRadius =
-          BOSS_ATTACK_CONFIG.rootSlam.radius + player.radius
+        const hitRadius = BOSS_ATTACK_CONFIG.rootSlam.radius + player.radius
 
         enemy.rootSlamImpactUntilMs =
           now + BOSS_ATTACK_CONFIG.rootSlam.impactFlashMs
@@ -227,7 +264,7 @@ function updateBossEnemy(
         if (distance <= hitRadius && player.dashDurationRemaining <= 0) {
           bossAttackDamage = BOSS_ATTACK_CONFIG.rootSlam.damage
         }
-      } else {
+      } else if (enemy.bossAttackState.kind === 'thorn_shot') {
         const thorns = createThornSpread(enemy, player, projectileCursor)
         spawnedProjectiles.push(...thorns)
         projectileCursor += thorns.length
@@ -293,6 +330,324 @@ function updateBossEnemy(
     spawnedProjectiles,
     bossAttackDamage,
   }
+}
+
+function updateMoonfangAlphaBoss(
+  enemy: EnemyState,
+  player: PlayerState,
+  deltaTime: number,
+  arenaBounds: ArenaBounds,
+  nextProjectileId: number,
+) {
+  const spawnedProjectiles: ProjectileState[] = []
+  let bossAttackDamage = 0
+
+  enemy.moonfangLungeCooldownRemaining = Math.max(
+    0,
+    enemy.moonfangLungeCooldownRemaining - deltaTime,
+  )
+
+  if (enemy.bossAttackState?.kind === 'moonfang_lunge') {
+    enemy.velocity.x = 0
+    enemy.velocity.y = 0
+    enemy.bossAttackState.windupRemaining = Math.max(
+      0,
+      enemy.bossAttackState.windupRemaining - deltaTime,
+    )
+
+    if (enemy.bossAttackState.windupRemaining <= 0) {
+      enemy.moonfangLungeDirection =
+        enemy.bossAttackState.direction &&
+        (enemy.bossAttackState.direction.x !== 0 ||
+          enemy.bossAttackState.direction.y !== 0)
+          ? enemy.bossAttackState.direction
+          : { x: 0, y: 1 }
+      enemy.moonfangLungeDurationRemaining =
+        BOSS_ATTACK_CONFIG.moonfangLunge.duration
+      enemy.moonfangLungeCooldownRemaining =
+        BOSS_ATTACK_CONFIG.moonfangLunge.cooldown
+      enemy.moonfangLungeFlashUntilMs =
+        performance.now() + BOSS_ATTACK_CONFIG.moonfangLunge.castFlashMs
+      enemy.bossAttackState = null
+    }
+
+    return {
+      nextProjectileId,
+      spawnedProjectiles,
+      bossAttackDamage,
+    }
+  }
+
+  if (enemy.moonfangLungeDurationRemaining > 0) {
+    moveEnemyWithSpeed(
+      enemy,
+      enemy.moonfangLungeDirection,
+      enemy.speed * BOSS_ATTACK_CONFIG.moonfangLunge.speedMultiplier,
+      deltaTime,
+      arenaBounds,
+    )
+
+    enemy.moonfangLungeDurationRemaining = Math.max(
+      0,
+      enemy.moonfangLungeDurationRemaining - deltaTime,
+    )
+
+    if (enemy.moonfangLungeDurationRemaining <= 0) {
+      enemy.velocity.x = 0
+      enemy.velocity.y = 0
+    }
+
+    return {
+      nextProjectileId,
+      spawnedProjectiles,
+      bossAttackDamage,
+    }
+  }
+
+  const toPlayer = {
+    x: player.position.x - enemy.position.x,
+    y: player.position.y - enemy.position.y,
+  }
+  const distanceToPlayer = getDistance(toPlayer)
+  const chaseVector = normalizeVector(toPlayer)
+
+  if (
+    enemy.moonfangLungeCooldownRemaining <= 0 &&
+    distanceToPlayer <= BOSS_ATTACK_CONFIG.moonfangLunge.telegraphLength + 40
+  ) {
+    enemy.bossAttackState = {
+      kind: 'moonfang_lunge',
+      windupRemaining: BOSS_ATTACK_CONFIG.moonfangLunge.warningDuration,
+      direction:
+        chaseVector.x === 0 && chaseVector.y === 0
+          ? { x: 0, y: 1 }
+          : chaseVector,
+    }
+    enemy.velocity.x = 0
+    enemy.velocity.y = 0
+
+    return {
+      nextProjectileId,
+      spawnedProjectiles,
+      bossAttackDamage,
+    }
+  }
+
+  moveEnemyWithSpeed(enemy, chaseVector, enemy.speed * 1.08, deltaTime, arenaBounds)
+
+  return {
+    nextProjectileId,
+    spawnedProjectiles,
+    bossAttackDamage,
+  }
+}
+
+function updateCrystalWyrmBoss(
+  enemy: EnemyState,
+  player: PlayerState,
+  deltaTime: number,
+  arenaBounds: ArenaBounds,
+  nextProjectileId: number,
+) {
+  let projectileCursor = nextProjectileId
+  let bossAttackDamage = 0
+  const spawnedProjectiles: ProjectileState[] = []
+  const now = performance.now()
+
+  enemy.crystalShardCooldownRemaining = Math.max(
+    0,
+    enemy.crystalShardCooldownRemaining - deltaTime,
+  )
+  enemy.crystalLineCooldownRemaining = Math.max(
+    0,
+    enemy.crystalLineCooldownRemaining - deltaTime,
+  )
+
+  if (enemy.bossAttackState) {
+    enemy.velocity.x = 0
+    enemy.velocity.y = 0
+    enemy.bossAttackState.windupRemaining = Math.max(
+      0,
+      enemy.bossAttackState.windupRemaining - deltaTime,
+    )
+
+    if (enemy.bossAttackState.windupRemaining <= 0) {
+      if (enemy.bossAttackState.kind === 'crystal_shard_burst') {
+        const shards = createCrystalShardBurst(enemy, projectileCursor)
+        spawnedProjectiles.push(...shards)
+        projectileCursor += shards.length
+        enemy.crystalShardCastUntilMs =
+          now + BOSS_ATTACK_CONFIG.crystalShardBurst.castFlashMs
+        enemy.crystalShardCooldownRemaining =
+          BOSS_ATTACK_CONFIG.crystalShardBurst.cooldown
+      } else if (enemy.bossAttackState.kind === 'crystal_line_blast') {
+        enemy.crystalLineDirection =
+          enemy.bossAttackState.direction &&
+          (enemy.bossAttackState.direction.x !== 0 ||
+            enemy.bossAttackState.direction.y !== 0)
+            ? enemy.bossAttackState.direction
+            : enemy.crystalLineDirection
+        enemy.crystalLineImpactUntilMs =
+          now + BOSS_ATTACK_CONFIG.crystalLineBlast.impactFlashMs
+        enemy.crystalLineCooldownRemaining =
+          BOSS_ATTACK_CONFIG.crystalLineBlast.cooldown
+
+        if (
+          isPlayerInsideLineAttack(
+            player,
+            enemy.position,
+            enemy.crystalLineDirection,
+            BOSS_ATTACK_CONFIG.crystalLineBlast.range,
+            BOSS_ATTACK_CONFIG.crystalLineBlast.width,
+          ) &&
+          player.dashDurationRemaining <= 0
+        ) {
+          bossAttackDamage = BOSS_ATTACK_CONFIG.crystalLineBlast.damage
+        }
+      }
+
+      enemy.bossAttackState = null
+    }
+
+    return {
+      nextProjectileId: projectileCursor,
+      spawnedProjectiles,
+      bossAttackDamage,
+    }
+  }
+
+  const toPlayer = {
+    x: player.position.x - enemy.position.x,
+    y: player.position.y - enemy.position.y,
+  }
+  const distanceToPlayer = getDistance(toPlayer)
+  const chaseVector = normalizeVector(toPlayer)
+
+  if (
+    enemy.crystalLineCooldownRemaining <= 0 &&
+    distanceToPlayer <= BOSS_ATTACK_CONFIG.crystalLineBlast.range * 0.9
+  ) {
+    enemy.crystalLineDirection =
+      chaseVector.x === 0 && chaseVector.y === 0 ? { x: 0, y: 1 } : chaseVector
+    enemy.bossAttackState = {
+      kind: 'crystal_line_blast',
+      windupRemaining: BOSS_ATTACK_CONFIG.crystalLineBlast.warningDuration,
+      direction: enemy.crystalLineDirection,
+    }
+    enemy.velocity.x = 0
+    enemy.velocity.y = 0
+
+    return {
+      nextProjectileId: projectileCursor,
+      spawnedProjectiles,
+      bossAttackDamage,
+    }
+  }
+
+  if (enemy.crystalShardCooldownRemaining <= 0) {
+    enemy.bossAttackState = {
+      kind: 'crystal_shard_burst',
+      windupRemaining: BOSS_ATTACK_CONFIG.crystalShardBurst.warningDuration,
+    }
+    enemy.velocity.x = 0
+    enemy.velocity.y = 0
+
+    return {
+      nextProjectileId: projectileCursor,
+      spawnedProjectiles,
+      bossAttackDamage,
+    }
+  }
+
+  let desiredMovement = { x: 0, y: 0 }
+
+  if (distanceToPlayer > BOSS_ATTACK_CONFIG.crystalWyrmMovement.preferredRange) {
+    desiredMovement = chaseVector
+  } else if (
+    distanceToPlayer < BOSS_ATTACK_CONFIG.crystalWyrmMovement.tooCloseRange
+  ) {
+    desiredMovement = scaleVector(chaseVector, -1)
+  }
+
+  if (desiredMovement.x === 0 && desiredMovement.y === 0) {
+    enemy.velocity.x = 0
+    enemy.velocity.y = 0
+  } else {
+    moveEnemyWithSpeed(enemy, desiredMovement, enemy.speed * 0.94, deltaTime, arenaBounds)
+  }
+
+  return {
+    nextProjectileId: projectileCursor,
+    spawnedProjectiles,
+    bossAttackDamage,
+  }
+}
+
+function createSpitterSpore(
+  enemy: EnemyState,
+  player: PlayerState,
+  projectileId: number,
+) {
+  const direction = normalizeVector({
+    x: player.position.x - enemy.position.x,
+    y: player.position.y - enemy.position.y,
+  })
+  const spawnDistance = enemy.radius * 1.05
+  const spawnDirection =
+    direction.x === 0 && direction.y === 0 ? { x: 0, y: 1 } : direction
+
+  return createProjectile(
+    projectileId,
+    {
+      x: enemy.position.x + spawnDirection.x * spawnDistance,
+      y: enemy.position.y + spawnDirection.y * spawnDistance,
+    },
+    spawnDirection,
+    SPITTER_CONFIG.projectileDamage,
+    {
+      owner: 'enemy',
+      projectileKind: 'spitter_spore',
+      speedMultiplier: SPITTER_CONFIG.projectileSpeedMultiplier,
+      lifetimeMultiplier: SPITTER_CONFIG.projectileLifetimeMultiplier,
+      radiusMultiplier: SPITTER_CONFIG.projectileRadiusMultiplier,
+    },
+  )
+}
+
+function updateBossEnemy(
+  enemy: EnemyState,
+  player: PlayerState,
+  deltaTime: number,
+  arenaBounds: ArenaBounds,
+  nextProjectileId: number,
+) {
+  if (enemy.enemyKind === 'moonfang_alpha') {
+    return updateMoonfangAlphaBoss(
+      enemy,
+      player,
+      deltaTime,
+      arenaBounds,
+      nextProjectileId,
+    )
+  }
+
+  if (enemy.enemyKind === 'crystal_wyrm') {
+    return updateCrystalWyrmBoss(
+      enemy,
+      player,
+      deltaTime,
+      arenaBounds,
+      nextProjectileId,
+    )
+  }
+
+  return updateElderTreantBoss(
+    enemy,
+    player,
+    deltaTime,
+    arenaBounds,
+    nextProjectileId,
+  )
 }
 
 function updateSpitterEnemy(

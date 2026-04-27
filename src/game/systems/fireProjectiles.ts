@@ -1,5 +1,7 @@
 import {
   DEFAULT_WEAPON_ID,
+  getWeaponLevelCooldownMultiplier,
+  getWeaponLevelDamageMultiplier,
   PLAYER_CONFIG,
   PROJECTILE_CONFIG,
   WEAPON_CONFIG,
@@ -79,6 +81,9 @@ export function fireProjectiles(
 ) {
   const autoFireWeaponId = getAutoFireWeaponId(player)
   const weapon = WEAPON_CONFIG[autoFireWeaponId]
+  const weaponLevel = Math.max(1, player.weaponLevels[autoFireWeaponId] ?? 0)
+  const weaponDamageMultiplier = getWeaponLevelDamageMultiplier(weaponLevel)
+  const weaponCooldownMultiplier = getWeaponLevelCooldownMultiplier(weaponLevel)
 
   player.autoFireCooldownRemaining = Math.max(
     0,
@@ -118,7 +123,9 @@ export function fireProjectiles(
   }
 
   player.autoFireCooldownRemaining =
-    player.autoFireCooldown * weapon.fireCooldownMultiplier
+    player.autoFireCooldown *
+    weapon.fireCooldownMultiplier *
+    weaponCooldownMultiplier
 
   if (autoFireWeaponId === 'twin_daggers') {
     const halfSpread = (weapon.spreadRadians ?? 0) / 2
@@ -131,14 +138,17 @@ export function fireProjectiles(
     const lateralOffset = player.radius * 0.32
     const leftDirection = rotateVector(direction, -halfSpread)
     const rightDirection = rotateVector(direction, halfSpread)
-    const sharedDamage = player.projectileDamage * weapon.damageMultiplier
+    const sharedDamage =
+      player.projectileDamage * weapon.damageMultiplier * weaponDamageMultiplier
     const sharedOptions = {
       projectileKind: 'standard' as const,
       weaponId: autoFireWeaponId,
       pierceCount: weapon.pierceCount,
       splashDamage:
         weapon.splashDamageMultiplier !== undefined
-          ? player.projectileDamage * weapon.splashDamageMultiplier
+          ? player.projectileDamage *
+            weapon.splashDamageMultiplier *
+            weaponDamageMultiplier
           : undefined,
       explosionRadius: weapon.explosionRadius,
       speedMultiplier: weapon.projectileSpeedMultiplier,
@@ -192,14 +202,16 @@ export function fireProjectiles(
         nextProjectileId,
         spawnPosition,
         direction,
-        player.projectileDamage * weapon.damageMultiplier,
+        player.projectileDamage * weapon.damageMultiplier * weaponDamageMultiplier,
         {
           projectileKind: 'standard',
           weaponId: autoFireWeaponId,
           pierceCount: weapon.pierceCount,
           splashDamage:
             weapon.splashDamageMultiplier !== undefined
-              ? player.projectileDamage * weapon.splashDamageMultiplier
+              ? player.projectileDamage *
+                weapon.splashDamageMultiplier *
+                weaponDamageMultiplier
               : undefined,
           explosionRadius: weapon.explosionRadius,
           speedMultiplier: weapon.projectileSpeedMultiplier,

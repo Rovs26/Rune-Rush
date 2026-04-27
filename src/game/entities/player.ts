@@ -1,4 +1,5 @@
 import {
+  createInitialWeaponLevels,
   DEFAULT_WEAPON_ID,
   PLAYER_CLASS_CONFIG,
   PLAYER_CONFIG,
@@ -25,6 +26,7 @@ export function createPlayer(
   return {
     playerClass,
     currentWeaponId: DEFAULT_WEAPON_ID,
+    weaponLevels: createInitialWeaponLevels(),
     position: { ...position },
     velocity: { x: 0, y: 0 },
     facingDirection: { x: 0, y: -1 },

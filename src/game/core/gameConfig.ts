@@ -10,6 +10,7 @@ import type {
   StageBackdropId,
   WeaponDefinition,
   WeaponId,
+  WeaponLevels,
   Vector2,
   Viewport,
 } from '../types/game'
@@ -63,7 +64,39 @@ export const SPRITE_RENDER_CONFIG = {
   },
 } as const
 
+export const VFX_RENDER_CONFIG = {
+  dashAfterimage: {
+    scale: 2.1,
+    alpha: 0.3,
+  },
+  special: {
+    scale: 5.8,
+    alpha: 0.34,
+    rotationOffset: -Math.PI / 2,
+  },
+  fireOrbExplosion: {
+    scale: 2.2,
+    alpha: 0.34,
+  },
+  overlayBanner: {
+    alpha: 0.12,
+    size: 560,
+  },
+  marketBackdrop: {
+    alpha: 0.14,
+    size: 760,
+  },
+} as const
+
 export const DEFAULT_WEAPON_ID = 'rune_bolt' as const satisfies WeaponId
+
+export const WEAPON_LEVEL_CONFIG = {
+  baseLevel: 1,
+  lockedLevel: 0,
+  maxLevel: 5,
+  damageBonusPerLevel: 0.08,
+  fireCooldownBonusPerLevel: 0.04,
+} as const
 
 export const MARKET_CONFIG = {
   nonBossStagesBetweenMarkets: 3,
@@ -71,8 +104,8 @@ export const MARKET_CONFIG = {
   initialRerollCost: 4,
   rerollCostIncrease: 3,
   maxRerollCost: 18,
-  healCost: 8,
-  statUpgradeCost: 12,
+  healCost: 7,
+  statUpgradeCost: 9,
 } as const
 
 const MARKET_WEAPON_ROTATION: WeaponId[] = [
@@ -110,7 +143,7 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     name: 'Arcane Wand',
     description: 'Heavier wand bolts hit harder, fire slower, and carry a brighter arcane core.',
     traitTags: ['Heavy'],
-    marketCost: 16,
+    marketCost: 15,
     damageMultiplier: 1.6,
     fireCooldownMultiplier: 1.35,
     projectileSpeedMultiplier: 0.9,
@@ -124,7 +157,7 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     name: 'Twin Daggers',
     description: 'Two fast short-range blades fan out around the target lane.',
     traitTags: ['Fast'],
-    marketCost: 14,
+    marketCost: 13,
     damageMultiplier: 0.68,
     fireCooldownMultiplier: 0.55,
     projectileSpeedMultiplier: 1.45,
@@ -139,7 +172,7 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     name: 'Spirit Bow',
     description: 'A narrow high-speed arrow line that travels farther and can pierce through targets.',
     traitTags: ['Piercing'],
-    marketCost: 18,
+    marketCost: 17,
     damageMultiplier: 1.05,
     fireCooldownMultiplier: 1.15,
     projectileSpeedMultiplier: 1.75,
@@ -154,7 +187,7 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     name: 'Fire Orb',
     description: 'A slow heavy orb that bursts on impact and scorches nearby enemies.',
     traitTags: ['Explosive', 'Heavy'],
-    marketCost: 22,
+    marketCost: 20,
     damageMultiplier: 1.35,
     splashDamageMultiplier: 0.75,
     fireCooldownMultiplier: 1.55,
@@ -165,6 +198,50 @@ export const WEAPON_CONFIG: Record<WeaponId, WeaponDefinition> = {
     pattern: 'orb',
     explosionRadius: 75,
   },
+}
+
+export function createInitialWeaponLevels(): WeaponLevels {
+  return {
+    rune_bolt: WEAPON_LEVEL_CONFIG.baseLevel,
+    arcane_wand: WEAPON_LEVEL_CONFIG.lockedLevel,
+    twin_daggers: WEAPON_LEVEL_CONFIG.lockedLevel,
+    spirit_bow: WEAPON_LEVEL_CONFIG.lockedLevel,
+    fire_orb: WEAPON_LEVEL_CONFIG.lockedLevel,
+  }
+}
+
+export function clampWeaponLevel(level: number) {
+  return Math.max(
+    WEAPON_LEVEL_CONFIG.lockedLevel,
+    Math.min(WEAPON_LEVEL_CONFIG.maxLevel, Math.floor(level)),
+  )
+}
+
+export function getNextWeaponLevel(level: number) {
+  const safeLevel = clampWeaponLevel(level)
+
+  if (safeLevel <= WEAPON_LEVEL_CONFIG.lockedLevel) {
+    return WEAPON_LEVEL_CONFIG.baseLevel
+  }
+
+  return Math.min(WEAPON_LEVEL_CONFIG.maxLevel, safeLevel + 1)
+}
+
+export function getWeaponLevelDamageMultiplier(level: number) {
+  const safeLevel = Math.max(WEAPON_LEVEL_CONFIG.baseLevel, clampWeaponLevel(level))
+  const bonusLevelCount = safeLevel - WEAPON_LEVEL_CONFIG.baseLevel
+
+  return 1 + bonusLevelCount * WEAPON_LEVEL_CONFIG.damageBonusPerLevel
+}
+
+export function getWeaponLevelCooldownMultiplier(level: number) {
+  const safeLevel = Math.max(WEAPON_LEVEL_CONFIG.baseLevel, clampWeaponLevel(level))
+  const bonusLevelCount = safeLevel - WEAPON_LEVEL_CONFIG.baseLevel
+
+  return Math.max(
+    0.2,
+    1 - bonusLevelCount * WEAPON_LEVEL_CONFIG.fireCooldownBonusPerLevel,
+  )
 }
 
 function getMarketUpgradeOffer(upgradeId: NonHealUpgradeId, id: string): MarketOffer {
@@ -183,6 +260,7 @@ function getMarketUpgradeOffer(upgradeId: NonHealUpgradeId, id: string): MarketO
 export function getMarketOffers(params: {
   nextStageNumber: number
   currentWeaponId: WeaponId
+  weaponLevels: WeaponLevels
   currentHealth: number
   maxHealth: number
   currentRunes: number
@@ -190,24 +268,26 @@ export function getMarketOffers(params: {
 }) {
   const {
     nextStageNumber,
-    currentWeaponId,
+    weaponLevels,
     currentHealth,
     maxHealth,
     currentRunes,
     rollIndex = 0,
   } = params
   const availableWeaponIds = MARKET_WEAPON_ROTATION.filter(
-    (weaponId) => weaponId !== currentWeaponId,
+    (weaponId) => weaponLevels[weaponId] < WEAPON_LEVEL_CONFIG.maxLevel,
   )
   const weaponOffset =
     (Math.max(0, nextStageNumber - 1) + Math.max(0, rollIndex)) %
-    availableWeaponIds.length
+    Math.max(availableWeaponIds.length, 1)
   const upgradeOffset =
     (Math.max(0, nextStageNumber - 1) + Math.max(0, rollIndex) * 2) %
     MARKET_UPGRADE_ROTATION.length
   const primaryWeaponId =
-    availableWeaponIds[weaponOffset % availableWeaponIds.length]
-  const primaryWeapon = WEAPON_CONFIG[primaryWeaponId]
+    availableWeaponIds.length > 0
+      ? availableWeaponIds[weaponOffset % availableWeaponIds.length]
+      : null
+  const primaryWeapon = primaryWeaponId ? WEAPON_CONFIG[primaryWeaponId] : null
   const primaryUpgradeId =
     MARKET_UPGRADE_ROTATION[upgradeOffset % MARKET_UPGRADE_ROTATION.length]
   const affordableUpgradeId =
@@ -232,17 +312,20 @@ export function getMarketOffers(params: {
         `market_upgrade_${currentRunes >= MARKET_CONFIG.statUpgradeCost ? affordableUpgradeId : primaryUpgradeId}_${nextStageNumber}_${rollIndex}`,
       )
 
-  const offers: MarketOffer[] = [
-    {
+  const offers: MarketOffer[] = []
+
+  if (primaryWeaponId && primaryWeapon) {
+    offers.push({
       id: `market_weapon_${primaryWeaponId}_${nextStageNumber}_${rollIndex}`,
       kind: 'weapon',
       cost: primaryWeapon.marketCost,
       weaponId: primaryWeaponId,
       title: primaryWeapon.name,
       description: primaryWeapon.description,
-    },
-    guaranteedSecondaryOffer,
-  ]
+    })
+  }
+
+  offers.push(guaranteedSecondaryOffer)
 
   if (currentHealth < maxHealth && !shouldGuaranteeHeal) {
     offers.push({
@@ -526,6 +609,36 @@ export const BOSS_ATTACK_CONFIG = {
     spreadRadians: 0.5,
     castFlashMs: 220,
   },
+  moonfangLunge: {
+    cooldown: 3.4,
+    warningDuration: 0.55,
+    duration: 0.35,
+    speedMultiplier: 3.35,
+    telegraphLength: 240,
+    castFlashMs: 200,
+  },
+  crystalShardBurst: {
+    cooldown: 3.0,
+    warningDuration: 0.42,
+    projectileCount: 6,
+    damage: 9,
+    projectileSpeedMultiplier: 0.72,
+    projectileLifetimeMultiplier: 2.45,
+    projectileRadiusMultiplier: 1.12,
+    castFlashMs: 220,
+  },
+  crystalLineBlast: {
+    cooldown: 4.2,
+    warningDuration: 0.75,
+    damage: 16,
+    range: 360,
+    width: 22,
+    impactFlashMs: 260,
+  },
+  crystalWyrmMovement: {
+    preferredRange: 240,
+    tooCloseRange: 155,
+  },
 } as const
 
 export const PROJECTILE_CONFIG = {
@@ -537,7 +650,7 @@ export const PROJECTILE_CONFIG = {
 
 export const RUNE_PICKUP_CONFIG = {
   radius: 8,
-  dropChance: 0.58,
+  dropChance: 0.7,
   scoreBonus: 12,
   collectionRadius: 14,
   magnetSpeed: 180,

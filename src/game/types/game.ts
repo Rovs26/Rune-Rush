@@ -41,7 +41,12 @@ export type StageBackdropId =
   | 'moonlit_marsh'
   | 'crystal_thicket'
   | 'boss_rune_circle'
-export type BossAttackKind = 'root_slam' | 'thorn_shot'
+export type BossAttackKind =
+  | 'root_slam'
+  | 'thorn_shot'
+  | 'moonfang_lunge'
+  | 'crystal_shard_burst'
+  | 'crystal_line_blast'
 export type ShadePhase = 'normal' | 'warning' | 'dash' | 'recovery'
 export type ProjectileOwner = 'player' | 'enemy' | 'boss'
 export type FeedbackEffectKind =
@@ -117,6 +122,8 @@ export type WeaponDefinition = {
   explosionRadius?: number
 }
 
+export type WeaponLevels = Record<WeaponId, number>
+
 export type UpgradeLevels = Record<UpgradeId, number>
 
 export type UpgradeState = {
@@ -133,7 +140,20 @@ export type MarketState = {
   offerRollIndex: number
 }
 
-export type GamePhase = 'playing' | 'paused' | 'upgrading' | 'market' | 'gameOver'
+export type StageClearState = {
+  clearedStageNumber: number | null
+  pendingWaveNumber: number | null
+  nextStep: 'market' | 'upgrade'
+  marketReason: MarketReason
+}
+
+export type GamePhase =
+  | 'playing'
+  | 'paused'
+  | 'stageClear'
+  | 'upgrading'
+  | 'market'
+  | 'gameOver'
 
 export type ArenaBounds = {
   left: number
@@ -147,6 +167,7 @@ export type ArenaBounds = {
 export type PlayerState = {
   playerClass: PlayerClass
   currentWeaponId: WeaponId
+  weaponLevels: WeaponLevels
   position: Vector2
   velocity: Vector2
   facingDirection: Vector2
@@ -188,9 +209,16 @@ export type EnemyState = {
   bossAttackState: {
     kind: BossAttackKind
     windupRemaining: number
+    direction?: Vector2
   } | null
   rootSlamCooldownRemaining: number
   thornShotCooldownRemaining: number
+  moonfangLungeCooldownRemaining: number
+  moonfangLungeDurationRemaining: number
+  moonfangLungeDirection: Vector2
+  crystalShardCooldownRemaining: number
+  crystalLineCooldownRemaining: number
+  crystalLineDirection: Vector2
   spitterShootCooldownRemaining: number
   spitterShootWindupRemaining: number
   shadePhase: ShadePhase
@@ -198,6 +226,9 @@ export type EnemyState = {
   shadeDashDirection: Vector2
   rootSlamImpactUntilMs?: number
   thornShotCastUntilMs?: number
+  moonfangLungeFlashUntilMs?: number
+  crystalShardCastUntilMs?: number
+  crystalLineImpactUntilMs?: number
   spitterShootFlashUntilMs?: number
   guardianRetaliationUntilMs?: number
   hitFlashUntilMs?: number
@@ -210,6 +241,7 @@ export type ProjectileKind =
   | 'arcane_nova'
   | 'arrow_volley'
   | 'boss_thorn'
+  | 'crystal_shard'
   | 'spitter_spore'
 
 export type ProjectileState = {
@@ -276,6 +308,7 @@ export type GameState = {
   totalRunesCollected: number
   wave: WaveState
   feedback: FeedbackState
+  stageClearState: StageClearState
   upgradeState: UpgradeState
   marketState: MarketState
   nextEnemyId: number
